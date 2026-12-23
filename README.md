@@ -1,31 +1,26 @@
-# VitroBERT: Modeling DILI & Toxicity by Pretraining BERT on *In Vitro* Data
+# VitroBERT: Modeling DILI by Pretraining BERT on *In Vitro* Data
 
 [![Paper](https://img.shields.io/badge/Journal%20of%20Cheminformatics-10.1186%2Fs13321--025--01048--7-blue)](https://doi.org/10.1186/s13321-025-01048-7)
-[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Public-yellow)](https://huggingface.co/arslanmasood/VitroBERT-Public)
-[![HF Datasets](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Datasets-orange)](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets)
+[![Model](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Public-yellow)](https://huggingface.co/arslanmasood/VitroBERT-Public)
+[![Datasets](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Datasets-orange)](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb)
-[![Data](https://img.shields.io/badge/Figshare-Archive-green)](https://doi.org/10.6084/m9.figshare.28692518)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
-**VitroBERT** extends chemical language model pretraining (MolBERT) with **large-scale *in vitro* biological assay supervision** (445k ChEMBL20 compounds across 1,243 biological assays in `VitroBERT-Public`) to learn biologically informed 768-D molecular embeddings for Drug-Induced Liver Injury (DILI) and general toxicity modeling.
+VitroBERT extends molecular BERT pretraining (MolBERT) with large-scale *in vitro* biological assay supervision (445,000 ChEMBL20 compounds across 1,243 assays in `VitroBERT-Public`) to learn biologically informed 768-dimensional molecular embeddings for drug-induced liver injury (DILI) and toxicity modeling.
 
 <p align="center">
-  <img src="assets/vitrobert_architecture.png" width="75%" alt="VitroBERT Architecture"/>
+  <img src="assets/vitrobert_architecture.png" width="70%" alt="VitroBERT Architecture"/>
 </p>
 
-> **Modern Python 3.9–3.12 & Hugging Face Release:** No legacy Python 3.7 or PyTorch Lightning required! Load the exact pretrained `VitroBERT-Public` checkpoint (verified to `3.6e-7` mean abs error vs. original paper embeddings) in 3 lines of PyTorch / `transformers`.
-
----
-
-## Quickstart: Extract Molecular Embeddings in 3 Lines
-
-### Installation
+## Installation
 
 ```bash
 pip install git+https://github.com/Arslan-Masood/VitroBERT.git
 ```
 
-### Python API
+## Usage
+
+### Embedding Extraction
 
 ```python
 from vitrobert import VitroBERT
@@ -39,7 +34,7 @@ embeddings = model.embed([
 print(embeddings.shape)  # (3, 768)
 ```
 
-### Optional: Predict 1,243 ChEMBL20 *In Vitro* Assays
+### *In Vitro* Assay Predictions
 
 ```python
 model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public", load_heads=True)
@@ -47,13 +42,13 @@ assay_probs, valid = model.predict_invitro(["CC(=O)Nc1ccc(O)cc1"])
 print(assay_probs.shape)  # (1, 1243)
 ```
 
-### Command-Line Interface (CSV → Embeddings)
+### Command-Line Interface
 
 ```bash
 vitrobert-embed --input molecules.csv --smiles-col SMILES --output vitrobert_embeddings.csv --largest-fragment
 ```
 
-### Native Hugging Face `transformers` (Without Installing `vitrobert`)
+### Native `transformers` Usage
 
 ```python
 import torch
@@ -73,11 +68,7 @@ with torch.inference_mode():
     emb = encoder(**inputs).pooler_output  # (1, 768)
 ```
 
----
-
-## Ecosystem Integrations (`molfeat`, `scikit-learn`, `DeepChem`)
-
-### `molfeat` / `scikit-learn` Pipeline
+### `scikit-learn` / `molfeat` & `DeepChem` Wrappers
 
 ```python
 from sklearn.linear_model import LogisticRegression
@@ -92,8 +83,6 @@ pipe = make_pipeline(
 )
 ```
 
-### `DeepChem` Featurizer
-
 ```python
 from vitrobert.integrations import VitroBERTFeaturizer
 
@@ -101,22 +90,22 @@ featurizer = VitroBERTFeaturizer()
 X = featurizer.featurize(["CC(=O)Nc1ccc(O)cc1", "CC(=O)Oc1ccccc1C(=O)O"])
 ```
 
----
+## Datasets
 
-## Benchmark Results
-
-<p align="center">
-  <img src="assets/benchmarks.png" width="95%" alt="VitroBERT-Public Benchmark Comparison"/>
-</p>
-
-All public pretraining (ChEMBL20, 445k molecules × 1,243 assays) and downstream preclinical DILI datasets (Open TG-GATEs & DrugMatrix) are hosted directly on Hugging Face Datasets — load in 1 line:
+Public pretraining and downstream preclinical DILI datasets are hosted at [`arslanmasood/VitroBERT-Datasets`](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets):
 
 ```python
 from datasets import load_dataset
 ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_random")
 ```
 
-### 1. Preclinical DILI — Open TG-GATEs (Paper Table 4, 8 Liver Biochemistry Endpoints)
+## Benchmarks
+
+<p align="center">
+  <img src="assets/benchmarks.png" width="95%" alt="VitroBERT-Public Benchmarks"/>
+</p>
+
+### Open TG-GATEs Liver Biochemistry (Paper Table 4, 8 Endpoints)
 
 | Model | Random AUPR | Random ROC-AUC | Random MCC | Similarity AUPR | Similarity ROC-AUC | Similarity MCC |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -126,9 +115,9 @@ ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_rando
 | MolBERT | 0.48 ± 0.015 | 0.62 ± 0.025 | 0.30 ± 0.024 | 0.37 ± 0.027 | 0.48 ± 0.022 | 0.25 ± 0.033 |
 | **VitroBERT-Public** | **0.62 ± 0.066** | **0.68 ± 0.031** | **0.37 ± 0.037** | **0.40 ± 0.037** | **0.55 ± 0.043** | **0.31 ± 0.027** |
 
-### 2. General Public Toxicity Benchmarks (Frozen Embeddings + L2 Logistic Regression, 5-Fold Bemis–Murcko Scaffold CV)
+### Public Toxicity Benchmarks (Frozen Embeddings + L2 Logistic Regression, 5-Fold Bemis–Murcko Scaffold CV)
 
-Reproducible via [`scripts/benchmark_public_dili.py`](scripts/benchmark_public_dili.py) (full JSON in [`benchmarks/public_dili_benchmarks.json`](benchmarks/public_dili_benchmarks.json)):
+Reproducible via [`scripts/benchmark_public_dili.py`](scripts/benchmark_public_dili.py) (results in [`benchmarks/public_dili_benchmarks.json`](benchmarks/public_dili_benchmarks.json)):
 
 | Benchmark (N, Tasks) | Representation | AUPR | ROC-AUC | MCC |
 | :--- | :--- | :---: | :---: | :---: |
@@ -148,43 +137,31 @@ Reproducible via [`scripts/benchmark_public_dili.py`](scripts/benchmark_public_d
 | | **VitroBERT-Public** | 0.227 ± 0.122 | **0.612 ± 0.083** | 0.131 ± 0.194 |
 | | **VitroBERT-Public + ECFP4** | **0.275 ± 0.130** | 0.583 ± 0.071 | **0.175 ± 0.184** |
 
-> **Key takeaway:** On standard MoleculeNet toxicity benchmarks under strict Bemis–Murcko scaffold splits with zero fine-tuning, `VitroBERT-Public` improves **Tox21 AUPR by +17.5%** (`0.343 → 0.403`, ROC-AUC `0.801`) and **ClinTox ROC-AUC by +2.5 pts / MCC by +18.6%** (`0.323 → 0.383`) over unsupervised MolBERT. Combining `VitroBERT-Public + ECFP4` delivers further gains across Tox21, ClinTox, and DrugMatrix.
-
----
-
 ## Repository Structure
 
 ```text
 VitroBERT/
 ├── vitrobert/
-│   ├── model.py                  # VitroBERT PyTorch / Hugging Face wrapper
-│   ├── tokenizer.py              # Exact 42-token Kekulized SMILES tokenizer
-│   ├── cli.py                    # `vitrobert-embed` CLI tool
+│   ├── model.py                   # VitroBERT PyTorch / Hugging Face wrapper
+│   ├── tokenizer.py               # 42-token Kekulized SMILES tokenizer
+│   ├── cli.py                     # CLI embedding extractor
 │   └── integrations/
-│       ├── molfeat_featurizer.py # molfeat / scikit-learn transformer
-│       └── deepchem_featurizer.py# DeepChem MolecularFeaturizer
+│       ├── molfeat_featurizer.py  # molfeat / scikit-learn transformer
+│       └── deepchem_featurizer.py # DeepChem MolecularFeaturizer
 ├── notebooks/
-│   └── VitroBERT_Quickstart.ipynb# Interactive Google Colab quickstart
+│   └── VitroBERT_Quickstart.ipynb # Colab quickstart notebook
 ├── scripts/
-│   ├── convert_ckpt_to_hf.py     # Legacy Lightning .ckpt -> HF safetensors converter
-│   ├── verify_parity.py          # Float32 parity test vs. original paper embeddings
-│   ├── benchmark_public_dili.py  # Public toxicity scaffold-CV benchmark suite
-│   └── upload_to_hf.py           # Hugging Face Hub uploader
+│   ├── convert_ckpt_to_hf.py      # Lightning .ckpt -> HF safetensors converter
+│   ├── verify_parity.py           # Checkpoint conversion verification
+│   └── benchmark_public_dili.py   # Public toxicity benchmark suite
 ├── benchmarks/
 │   └── public_dili_benchmarks.json
-├── docs/
-│   ├── UPSTREAM_PR_GUIDES.md     # molfeat, DeepChem, TDC, Polaris integration guides
-│   └── LAUNCH_POSTS.md           # Community launch templates
-├── legacy/                       # Pointers to original Python 3.7 pretraining archive
+├── legacy/                        # Notes on original pretraining archive
 └── tests/
     └── test_vitrobert.py
 ```
 
----
-
 ## Citation
-
-If you use VitroBERT, its pretrained weights, or our findings on weighted focal loss in your research, please cite:
 
 ```bibtex
 @article{masood2025vitrobert,
