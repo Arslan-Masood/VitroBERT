@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vitrobert"
+version = "1.0.0"
+description = "VitroBERT: Biologically informed molecular BERT representations pretrained on large-scale in vitro assays for DILI and toxicity modeling."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "Muhammad Arslan Masood", email = "arslan.masood@aalto.fi"},
+]
+requires-python = ">=3.9"
+keywords = [
+    "cheminformatics",
+    "molecular-representations",
+    "dili",
+    "hepatotoxicity",
+    "toxicity",
+    "bert",
+    "transformers",
+    "drug-discovery",
+    "admet",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch>=2.0.0",
+    "transformers>=4.36.0",
+    "safetensors>=0.4.0",
+    "huggingface-hub>=0.20.0",
+    "numpy>=1.23.0",
+    "rdkit>=2022.9.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "pandas>=1.5", "scikit-learn>=1.2"]
+molfeat = ["molfeat>=0.9.0", "datamol>=0.12.0"]
+deepchem = ["deepchem>=2.7.0"]
+
+[project.urls]
+Homepage = "https://github.com/Arslan-Masood/VitroBERT"
+Paper = "https://doi.org/10.1186/s13321-025-01048-7"
+Repository = "https://github.com/Arslan-Masood/VitroBERT"
+Data = "https://doi.org/10.6084/m9.figshare.28692518"
+
+[project.scripts]
+vitrobert-embed = "vitrobert.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["vitrobert*"]
