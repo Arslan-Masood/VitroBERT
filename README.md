@@ -6,7 +6,9 @@
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
-**VitroBERT** is a BERT molecular encoder pretrained on SMILES masking, 200 RDKit physicochemical properties, and **1,243 ChEMBL20 *in vitro* assays** (~445k molecules) for DILI and toxicity modeling.
+**VitroBERT** is a BERT-based molecular encoder pretrained jointly on SMILES masked language modeling, 200 RDKit physicochemical properties, and **1,243 ChEMBL20 *in vitro* biological assays** (~445,000 molecules). While unsupervised chemical language models (MolBERT, ChemBERTa, MoLFormer) learn representations purely from molecular structure, incorporating *in vitro* biological supervision yields biologically informed 768-D embeddings that improve downstream drug-induced liver injury (DILI) and toxicity prediction.
+
+This repository provides the Python package, benchmarks, and Colab notebook for `VitroBERT-Public` (*Masood et al., Journal of Cheminformatics, 2025*), with pretrained weights at [`arslanmasood/VitroBERT-Public`](https://huggingface.co/arslanmasood/VitroBERT-Public) and datasets at [`arslanmasood/VitroBERT-Datasets`](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets).
 
 <p align="center">
   <img src="assets/vitrobert_architecture.png" width="65%" alt="VitroBERT Architecture"/>
