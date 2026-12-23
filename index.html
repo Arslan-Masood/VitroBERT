@@ -3,242 +3,344 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VitroBERT: Modeling DILI by Pretraining BERT on In Vitro Data</title>
-  <meta name="description" content="VitroBERT extends molecular BERT pretraining with large-scale in vitro biological assay supervision for drug-induced liver injury (DILI) and toxicity modeling. Published in Journal of Cheminformatics (2025)." />
+  <title>VitroBERT — Modeling DILI by Pretraining BERT on In Vitro Data</title>
+  <meta name="description" content="VitroBERT extends molecular BERT pretraining with large-scale in vitro biological assay supervision for drug-induced liver injury (DILI) and toxicity modeling. Journal of Cheminformatics (2025)." />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <script>
+    (function () {
+      var saved = localStorage.getItem("site-theme");
+      var theme = saved || "dark";
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+
   <style>
     :root {
-      --bg: #ffffff;
-      --surface: #f8fafc;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #475569;
-      --accent: #4338ca;
-      --accent-hover: #3730a3;
-      --accent-soft: #eef2ff;
-      --emerald: #059669;
-      --code-bg: #0f172a;
-      --code-text: #e2e8f0;
-      --radius: 12px;
-      --max-w: 960px;
+      --bg: #fafaf8;
+      --surface: #ffffff;
+      --surface-subtle: #f3f3ef;
+      --text: #18181b;
+      --text-secondary: #4a4a52;
+      --text-muted: #6e6e78;
+      --border: #dfe5e7;
+      --border-strong: #c7d2d6;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-soft: rgba(15, 118, 110, 0.09);
+      --badge-bg: rgba(15, 118, 110, 0.1);
+      --badge-fg: #0f766e;
+      --badge-border: rgba(15, 118, 110, 0.26);
+      --code-bg: #f4f4f0;
+      --code-text: #18181b;
+      --code-border: #dfe5e7;
+      --row-highlight: rgba(15, 118, 110, 0.08);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --header-bg: rgba(250, 250, 248, 0.88);
+      --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --max-width: 900px;
+      --radius: 10px;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [data-theme="dark"] {
+      --bg: #0b101b;
+      --surface: #131a29;
+      --surface-subtle: #1a2336;
+      --text: #eef2f6;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.2);
+      --border-strong: rgba(148, 163, 184, 0.34);
+      --accent: #5eead4;
+      --accent-hover: #99f6e4;
+      --accent-soft: rgba(94, 234, 212, 0.13);
+      --badge-bg: rgba(94, 234, 212, 0.13);
+      --badge-fg: #5eead4;
+      --badge-border: rgba(94, 234, 212, 0.32);
+      --code-bg: #0d1322;
+      --code-text: #e2e8f0;
+      --code-border: rgba(148, 163, 184, 0.22);
+      --row-highlight: rgba(94, 234, 212, 0.11);
+      --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.22);
+      --header-bg: rgba(11, 16, 27, 0.86);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-size: 16px; }
 
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
       color: var(--text);
-      line-height: 1.65;
+      font-family: var(--font-sans);
+      line-height: 1.7;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
+    [data-theme="dark"] body { letter-spacing: 0.011em; }
 
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    a { color: var(--accent); text-decoration: none; transition: color 0.15s ease; }
+    a:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
 
-    /* Top nav */
-    nav {
+    /* Header matching arslan-masood.github.io */
+    .site-header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(10px);
+      z-index: 50;
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
-    .nav-inner {
-      max-width: var(--max-w);
+    .header-inner {
+      max-width: var(--max-width);
       margin: 0 auto;
-      padding: 0.75rem 1.5rem;
+      padding: 0.8rem 1.5rem;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 1rem;
     }
-    .nav-brand {
-      font-weight: 700;
-      font-size: 1rem;
+    .brand {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 1.02rem;
       color: var(--text);
       letter-spacing: -0.02em;
     }
-    .nav-brand span { color: var(--accent); }
-    .nav-links {
+    .brand:hover { color: var(--accent); text-decoration: none; }
+    .brand span { color: var(--accent); }
+
+    .site-nav {
       display: flex;
-      gap: 1.25rem;
+      gap: 1.2rem;
       font-size: 0.875rem;
       font-weight: 500;
     }
-    .nav-links a { color: var(--text-muted); }
-    .nav-links a:hover { color: var(--accent); text-decoration: none; }
+    .site-nav a { color: var(--text-muted); }
+    .site-nav a:hover { color: var(--accent); text-decoration: none; }
 
-    /* Main container */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .btn-subtle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.38rem 0.78rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .btn-subtle:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+    [data-theme="dark"] .icon-moon { display: none; }
+    [data-theme="light"] .icon-sun { display: none; }
+
+    /* Container */
     main {
-      max-width: var(--max-w);
+      max-width: var(--max-width);
       margin: 0 auto;
       padding: 0 1.5rem 4rem;
     }
 
-    /* Hero */
+    /* Hero card */
     .hero {
+      margin: 2rem 0 1.5rem;
+      padding: 2.25rem 2rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
       text-align: center;
-      padding: 3.5rem 0 2.5rem;
-      border-bottom: 1px solid var(--border);
     }
     .venue-badge {
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
-      padding: 0.3rem 0.85rem;
+      padding: 0.28rem 0.85rem;
       border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 0.82rem;
+      background: var(--badge-bg);
+      color: var(--badge-fg);
+      border: 1px solid var(--badge-border);
+      font-size: 0.8rem;
       font-weight: 600;
       margin-bottom: 1.15rem;
     }
     h1 {
-      font-size: clamp(1.85rem, 3.6vw, 2.55rem);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.18;
-      margin-bottom: 1.25rem;
+      font-family: var(--font-display);
+      font-size: clamp(1.75rem, 3.4vw, 2.35rem);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      margin-bottom: 1.1rem;
       color: var(--text);
     }
     .authors {
-      font-size: 0.98rem;
-      color: var(--text);
-      max-width: 780px;
-      margin: 0 auto 0.6rem;
+      font-size: 0.94rem;
+      color: var(--text-secondary);
+      max-width: 740px;
+      margin: 0 auto 0.5rem;
       line-height: 1.7;
     }
-    .authors sup {
-      color: var(--accent);
-      font-weight: 600;
-      font-size: 0.72em;
-      margin-left: 1px;
-    }
+    .authors strong { color: var(--text); font-weight: 600; }
+    .authors sup { color: var(--accent); font-weight: 600; font-size: 0.72em; margin-left: 1px; }
     .affiliations {
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       color: var(--text-muted);
-      max-width: 760px;
-      margin: 0 auto 1.75rem;
+      max-width: 720px;
+      margin: 0 auto 1.6rem;
     }
-    .affiliations sup { font-weight: 600; color: var(--accent); }
+    .affiliations sup { color: var(--accent); font-weight: 600; }
 
     .cta-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 0.65rem;
+      gap: 0.6rem;
     }
-    .btn {
+    .pill-btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.58rem 1.1rem;
+      gap: 0.48rem;
+      padding: 0.5rem 1.05rem;
       border-radius: 999px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
-      border: 1px solid var(--border);
-      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
       color: var(--text);
       transition: all 0.15s ease;
     }
-    .btn:hover {
+    .pill-btn:hover {
       border-color: var(--accent);
       color: var(--accent);
       background: var(--accent-soft);
       text-decoration: none;
       transform: translateY(-1px);
     }
-    .btn-primary {
+    .pill-btn.primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #ffffff;
+      color: #0b101b;
     }
-    .btn-primary:hover {
+    [data-theme="light"] .pill-btn.primary { color: #ffffff; }
+    .pill-btn.primary:hover {
       background: var(--accent-hover);
       border-color: var(--accent-hover);
-      color: #ffffff;
+      color: #0b101b;
     }
+    [data-theme="light"] .pill-btn.primary:hover { color: #ffffff; }
 
     /* Sections */
-    section {
-      padding: 2.5rem 0 0;
-    }
+    section { padding: 1.85rem 0 0; }
     h2 {
-      font-size: 1.38rem;
-      font-weight: 700;
+      font-family: var(--font-display);
+      font-size: 1.32rem;
+      font-weight: 600;
       letter-spacing: -0.02em;
-      margin-bottom: 0.9rem;
+      margin-bottom: 0.85rem;
       color: var(--text);
     }
     p {
-      color: var(--text-muted);
-      font-size: 0.96rem;
-      margin-bottom: 0.9rem;
+      color: var(--text-secondary);
+      font-size: 0.94rem;
+      margin-bottom: 0.85rem;
     }
 
-    /* Highlights grid */
+    /* Highlights */
     .highlights {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 0.9rem;
-      margin-top: 1.25rem;
+      gap: 0.85rem;
+      margin-top: 1.1rem;
     }
     .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1.1rem 1rem;
+      padding: 1.05rem 0.9rem;
       text-align: center;
+      box-shadow: var(--shadow-sm);
     }
     .stat-value {
-      font-size: 1.55rem;
-      font-weight: 700;
+      font-family: var(--font-display);
+      font-size: 1.48rem;
+      font-weight: 600;
       color: var(--accent);
-      letter-spacing: -0.02em;
       line-height: 1.2;
     }
     .stat-label {
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--text-muted);
       margin-top: 0.35rem;
-      line-height: 1.4;
+      line-height: 1.42;
     }
 
-    /* Figure box */
+    /* Figures — crisp white well keeps scientific diagrams sharp in dark & light themes */
     .figure-card {
-      background: #ffffff;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1.25rem;
-      margin: 1.1rem 0;
+      padding: 1.1rem;
+      margin: 1rem 0;
+      box-shadow: var(--shadow-sm);
+    }
+    .figure-well {
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 1rem;
       text-align: center;
     }
-    .figure-card img {
+    .figure-well img {
       max-width: 100%;
       height: auto;
       display: block;
       margin: 0 auto;
     }
-    .figure-card.narrow img { max-width: 620px; }
+    .figure-card.narrow .figure-well img { max-width: 590px; }
     .figure-caption {
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       color: var(--text-muted);
       margin-top: 0.85rem;
-      text-align: left;
       line-height: 1.55;
     }
+    .figure-caption strong { color: var(--text-secondary); }
 
-    /* Method pillars */
+    /* Pillars */
     .pillars {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 0.9rem;
-      margin-top: 1rem;
+      gap: 0.85rem;
+      margin-top: 0.9rem;
     }
     .pillar {
       background: var(--surface);
@@ -247,42 +349,38 @@
       padding: 1rem 1.1rem;
     }
     .pillar h3 {
+      font-family: var(--font-display);
       font-size: 0.94rem;
       font-weight: 600;
       color: var(--text);
       margin-bottom: 0.35rem;
     }
-    .pillar p {
-      font-size: 0.85rem;
-      margin-bottom: 0;
-    }
+    .pillar p { font-size: 0.84rem; margin-bottom: 0; color: var(--text-muted); }
 
     /* Tabs */
     .tabs {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.5rem;
+      gap: 0.45rem;
       margin-bottom: 1rem;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 0.65rem;
     }
     .tab-btn {
-      padding: 0.45rem 0.95rem;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: transparent;
+      padding: 0.42rem 0.9rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
       color: var(--text-muted);
-      font-family: inherit;
-      font-size: 0.86rem;
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .tab-btn:hover { background: var(--surface); color: var(--text); }
+    .tab-btn:hover { border-color: var(--accent); color: var(--text); }
     .tab-btn.active {
       background: var(--accent-soft);
       color: var(--accent);
-      border-color: #c7d2fe;
+      border-color: var(--badge-border);
     }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
@@ -290,39 +388,41 @@
     /* Tables */
     .table-wrap {
       overflow-x: auto;
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      margin: 0.9rem 0;
+      margin: 0.85rem 0;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
     }
     th, td {
-      padding: 0.65rem 0.85rem;
+      padding: 0.62rem 0.8rem;
       text-align: left;
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
+      color: var(--text-secondary);
     }
     th {
-      background: var(--surface);
+      background: var(--surface-subtle);
       font-weight: 600;
       color: var(--text);
     }
     tr:last-child td { border-bottom: none; }
     td.num, th.num { text-align: center; }
     tr.highlight-row td {
-      background: #f5f7ff;
+      background: var(--row-highlight);
       font-weight: 600;
       color: var(--text);
     }
     code.inline {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: var(--font-mono);
       font-size: 0.82em;
-      background: var(--surface);
+      background: var(--surface-subtle);
       border: 1px solid var(--border);
-      padding: 0.1rem 0.35rem;
+      padding: 0.08rem 0.35rem;
       border-radius: 5px;
       color: var(--text);
     }
@@ -332,38 +432,39 @@
       position: relative;
       background: var(--code-bg);
       color: var(--code-text);
+      border: 1px solid var(--code-border);
       border-radius: var(--radius);
-      padding: 1.05rem 1.2rem;
-      margin: 0.85rem 0;
+      padding: 1rem 1.15rem;
+      margin: 0.8rem 0;
       overflow-x: auto;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.82rem;
-      line-height: 1.6;
+      font-family: var(--font-mono);
+      font-size: 0.81rem;
+      line-height: 1.62;
     }
     .code-block pre { margin: 0; }
     .copy-btn {
       position: absolute;
-      top: 0.65rem;
-      right: 0.65rem;
-      background: rgba(255, 255, 255, 0.1);
-      color: #e2e8f0;
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      top: 0.6rem;
+      right: 0.6rem;
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 0.25rem 0.6rem;
-      font-family: 'Inter', sans-serif;
+      padding: 0.22rem 0.6rem;
+      font-family: var(--font-sans);
       font-size: 0.74rem;
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: all 0.15s ease;
     }
-    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
 
     footer {
-      max-width: var(--max-w);
+      max-width: var(--max-width);
       margin: 0 auto;
-      padding: 1.75rem 1.5rem 2.5rem;
+      padding: 1.6rem 1.5rem 2.5rem;
       border-top: 1px solid var(--border);
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       color: var(--text-muted);
       display: flex;
       flex-wrap: wrap;
@@ -374,24 +475,39 @@
     @media (max-width: 780px) {
       .highlights { grid-template-columns: repeat(2, 1fr); }
       .pillars { grid-template-columns: 1fr; }
-      .nav-links { display: none; }
+      .site-nav { display: none; }
+      .hero { padding: 1.6rem 1.2rem; }
     }
   </style>
 </head>
 <body>
-  <nav>
-    <div class="nav-inner">
-      <a href="#" class="nav-brand"><span>Vitro</span>BERT</a>
-      <div class="nav-links">
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="https://arslan-masood.github.io/" class="brand">Arslan Masood &middot; <span>VitroBERT</span></a>
+
+      <nav class="site-nav" aria-label="Primary">
         <a href="#abstract">Abstract</a>
         <a href="#method">Method</a>
         <a href="#results">Results</a>
         <a href="#datasets">Datasets</a>
         <a href="#quickstart">Quickstart</a>
         <a href="#citation">Citation</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="https://arslan-masood.github.io/#publications" class="btn-subtle">&larr; Main Site</a>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle light/dark theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
       </div>
     </div>
-  </nav>
+  </header>
 
   <main>
     <!-- Hero -->
@@ -402,7 +518,7 @@
       </div>
       <h1>VitroBERT: Modeling DILI by Pretraining BERT on <em>In Vitro</em> Data</h1>
       <div class="authors">
-        Muhammad Arslan Masood<sup>1,2*</sup>,
+        <strong>Muhammad Arslan Masood</strong><sup>1,2*</sup>,
         Anamya Ajjolli Nagaraja<sup>1</sup>,
         Katia Belaid<sup>1</sup>,
         Natalie Mesens<sup>1</sup>,
@@ -418,19 +534,19 @@
         <sup>4</sup>University of Manchester, UK
       </div>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://doi.org/10.1186/s13321-025-01048-7" target="_blank" rel="noopener">
-          <i class="fa-regular fa-file-lines"></i> Paper
+        <a class="pill-btn primary" href="https://doi.org/10.1186/s13321-025-01048-7" target="_blank" rel="noopener">
+          <i class="fa-regular fa-file-lines"></i> Paper (DOI)
         </a>
-        <a class="btn" href="https://github.com/Arslan-Masood/VitroBERT" target="_blank" rel="noopener">
+        <a class="pill-btn" href="https://github.com/Arslan-Masood/VitroBERT" target="_blank" rel="noopener">
           <i class="fa-brands fa-github"></i> Code
         </a>
-        <a class="btn" href="https://huggingface.co/arslanmasood/VitroBERT-Public" target="_blank" rel="noopener">
+        <a class="pill-btn" href="https://huggingface.co/arslanmasood/VitroBERT-Public" target="_blank" rel="noopener">
           <i class="fa-solid fa-cube"></i> HF Model
         </a>
-        <a class="btn" href="https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets" target="_blank" rel="noopener">
+        <a class="pill-btn" href="https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets" target="_blank" rel="noopener">
           <i class="fa-solid fa-database"></i> HF Datasets
         </a>
-        <a class="btn" href="https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb" target="_blank" rel="noopener">
+        <a class="pill-btn" href="https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb" target="_blank" rel="noopener">
           <i class="fa-solid fa-play"></i> Colab
         </a>
       </div>
@@ -470,7 +586,9 @@
         VitroBERT initializes a 12-layer BERT encoder (768 hidden dimension, 12 attention heads, ~85M parameters) from MolBERT and optimizes three task-specific heads jointly before freezing the encoder for downstream toxicity prediction.
       </p>
       <div class="figure-card narrow">
-        <img src="static/figures/overview.png" alt="Overview of the VitroBERT architecture" />
+        <div class="figure-well">
+          <img src="static/figures/overview.png" alt="Overview of the VitroBERT architecture" />
+        </div>
         <div class="figure-caption">
           <strong>Figure 1.</strong> VitroBERT jointly trains a shared BERT encoder on corrupted SMILES (masked language modeling) and clean SMILES (200 RDKit physicochemical properties and large-scale binary <em>in vitro</em> assays with weighted focal loss). The frozen encoder produces biologically informed embeddings for downstream preclinical and clinical toxicity models.
         </div>
@@ -502,9 +620,11 @@
 
       <div id="tab-fig" class="tab-panel active">
         <div class="figure-card">
-          <img src="static/figures/benchmarks.png" alt="VitroBERT-Public benchmark comparison across Open TG-GATEs, Tox21, ClinTox, DILIst, and DrugMatrix" />
+          <div class="figure-well">
+            <img src="static/figures/benchmarks.png" alt="VitroBERT-Public benchmark comparison across Open TG-GATEs, Tox21, ClinTox, DILIst, and DrugMatrix" />
+          </div>
           <div class="figure-caption">
-            <strong>Figure 2.</strong> (A) Open TG-GATEs liver biochemistry AUPR (Paper Table 4, random split, weighted focal loss MLP, 5 seeds). (B–C) Generalization of frozen <code>VitroBERT-Public</code> embeddings with an L2 logistic regression probe across Tox21 (12 tasks), ClinTox (<code>CT_TOX</code>), DILIst, and DrugMatrix under 5-fold Bemis–Murcko scaffold cross-validation.
+            <strong>Figure 2.</strong> (A) Open TG-GATEs liver biochemistry AUPR (Paper Table 4, random split, weighted focal loss MLP, 5 seeds). (B&ndash;C) Generalization of frozen <code class="inline">VitroBERT-Public</code> embeddings with an L2 logistic regression probe across Tox21 (12 tasks), ClinTox (<code class="inline">CT_TOX</code>), DILIst, and DrugMatrix under 5-fold Bemis&ndash;Murcko scaffold cross-validation.
           </div>
         </div>
       </div>
@@ -534,7 +654,7 @@
           </table>
         </div>
 
-        <p style="margin-top:1.1rem;"><strong>Additional Public Toxicity Benchmarks</strong> (Frozen embeddings + L2 Logistic Regression, 5-fold Bemis–Murcko scaffold CV):</p>
+        <p style="margin-top:1.1rem;"><strong>Additional Public Toxicity Benchmarks</strong> (Frozen embeddings + L2 Logistic Regression, 5-fold Bemis&ndash;Murcko scaffold CV):</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -594,7 +714,7 @@
     <section id="datasets">
       <h2>Datasets</h2>
       <p>
-        Both the curated ChEMBL20 <em>in vitro</em> pretraining dataset and the downstream preclinical DILI benchmarks are hosted on Hugging Face at <a href="https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets" target="_blank" rel="noopener"><code>arslanmasood/VitroBERT-Datasets</code></a>.
+        Both the curated ChEMBL20 <em>in vitro</em> pretraining dataset and the downstream preclinical DILI benchmarks are hosted on Hugging Face at <a href="https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets" target="_blank" rel="noopener"><code class="inline">arslanmasood/VitroBERT-Datasets</code></a>.
       </p>
       <div class="table-wrap">
         <table>
@@ -675,6 +795,7 @@ print(embeddings.shape)  # (3, 768)</pre>
       Funded by EU Horizon 2020 Marie Sk&#322;odowska-Curie Grant No. 956832 (AIDD), Academy of Finland FCAI, and UKRI Turing AI Fellowship [EP/W002973/1].
     </div>
     <div>
+      <a href="https://arslan-masood.github.io/">Arslan Masood</a> &middot;
       <a href="https://doi.org/10.1186/s13321-025-01048-7" target="_blank" rel="noopener">DOI</a> &middot;
       <a href="https://github.com/Arslan-Masood/VitroBERT" target="_blank" rel="noopener">GitHub</a> &middot;
       <a href="https://huggingface.co/arslanmasood/VitroBERT-Public" target="_blank" rel="noopener">Hugging Face</a>
@@ -682,6 +803,14 @@ print(embeddings.shape)  # (3, 768)</pre>
   </footer>
 
   <script>
+    // Light/dark theme synced with arslan-masood.github.io via localStorage("site-theme")
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('site-theme', next);
+    });
+
     // Result tabs
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
