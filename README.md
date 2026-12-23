@@ -5,6 +5,7 @@
 [![Model](https://img.shields.io/badge/Model-VitroBERT--Public-yellow)](https://huggingface.co/arslanmasood/VitroBERT-Public)
 [![Datasets](https://img.shields.io/badge/Datasets-VitroBERT--Datasets-orange)](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets)
 [![Demo](https://img.shields.io/badge/Space-VitroBERT--Explorer-teal)](https://huggingface.co/spaces/arslanmasood/VitroBERT-Explorer)
+[![PyPI](https://img.shields.io/pypi/v/vitrobert?color=blue)](https://pypi.org/project/vitrobert/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
@@ -19,7 +20,7 @@ This repository provides the Python package, benchmarks, and Colab notebook for 
 ## Install
 
 ```bash
-pip install "vitrobert[data] @ git+https://github.com/Arslan-Masood/VitroBERT.git"
+pip install vitrobert
 ```
 
 ## Quickstart
