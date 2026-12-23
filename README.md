@@ -7,14 +7,14 @@
 [![Demo](https://img.shields.io/badge/Space-VitroBERT--Explorer-teal)](https://huggingface.co/spaces/arslanmasood/VitroBERT-Explorer)
 [![PyPI](https://img.shields.io/pypi/v/vitrobert?color=blue)](https://pypi.org/project/vitrobert/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb)
-[![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](https://github.com/Arslan-Masood/VitroBERT/blob/main/LICENSE)
 
 **VitroBERT** is a BERT-based molecular encoder pretrained jointly on SMILES masked language modeling, 200 RDKit physicochemical properties, and **1,243 ChEMBL20 *in vitro* biological assays** (~445,000 molecules). While unsupervised chemical language models (MolBERT, ChemBERTa, MoLFormer) learn representations purely from molecular structure, incorporating *in vitro* biological supervision yields biologically informed 768-D embeddings that improve downstream drug-induced liver injury (DILI) and toxicity prediction.
 
 This repository provides the Python package, benchmarks, and Colab notebook for `VitroBERT-Public` (*Masood et al., Journal of Cheminformatics, 2025*), with pretrained weights at [`arslanmasood/VitroBERT-Public`](https://huggingface.co/arslanmasood/VitroBERT-Public) and datasets at [`arslanmasood/VitroBERT-Datasets`](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets).
 
 <p align="center">
-  <img src="assets/vitrobert_architecture.png" width="65%" alt="VitroBERT Architecture"/>
+  <img src="https://raw.githubusercontent.com/Arslan-Masood/VitroBERT/main/assets/vitrobert_architecture.png" width="65%" alt="VitroBERT Architecture"/>
 </p>
 
 ## Install
@@ -78,7 +78,7 @@ ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_rando
 ## Benchmarks
 
 <p align="center">
-  <img src="assets/benchmarks.png" width="95%" alt="VitroBERT-Public Benchmarks"/>
+  <img src="https://raw.githubusercontent.com/Arslan-Masood/VitroBERT/main/assets/benchmarks.png" width="95%" alt="VitroBERT-Public Benchmarks"/>
 </p>
 
 **Open TG-GATEs Liver Biochemistry** (Paper Table 4):
@@ -91,7 +91,7 @@ ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_rando
 | MolBERT | 0.48 ± 0.015 | 0.62 ± 0.025 | 0.30 ± 0.024 | 0.37 ± 0.027 | 0.48 ± 0.022 | 0.25 ± 0.033 |
 | **VitroBERT-Public** | **0.62 ± 0.066** | **0.68 ± 0.031** | **0.37 ± 0.037** | **0.40 ± 0.037** | **0.55 ± 0.043** | **0.31 ± 0.027** |
 
-**Public Toxicity Benchmarks** (Frozen embeddings + L2 Logistic Regression, 5-fold scaffold CV — [`scripts/benchmark_public_dili.py`](scripts/benchmark_public_dili.py)):
+**Public Toxicity Benchmarks** (Frozen embeddings + L2 Logistic Regression, 5-fold scaffold CV — [`scripts/benchmark_public_dili.py`](https://github.com/Arslan-Masood/VitroBERT/blob/main/scripts/benchmark_public_dili.py)):
 
 | Benchmark | Representation | AUPR | ROC-AUC | MCC |
 | :--- | :--- | :---: | :---: | :---: |
