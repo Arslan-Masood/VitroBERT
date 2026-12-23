@@ -27,13 +27,6 @@ model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public")
 emb = model.embed(["CC(=O)Nc1ccc(O)cc1", "CC(=O)Oc1ccccc1C(=O)O"])  # (2, 768)
 ```
 
-*In vitro* assay head (`1,243` ChEMBL20 assays):
-
-```python
-model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public", load_heads=True)
-probs, valid = model.predict_invitro(["CC(=O)Nc1ccc(O)cc1"])  # (1, 1243)
-```
-
 CLI:
 
 ```bash
@@ -69,6 +62,11 @@ Hosted at [`arslanmasood/VitroBERT-Datasets`](https://huggingface.co/datasets/ar
 
 ```python
 from datasets import load_dataset
+
+# Curated ChEMBL20 in vitro pretraining dataset (445k molecules x 1,243 binary assays)
+pretrain = load_dataset("arslanmasood/VitroBERT-Datasets", "chembl20_invitro_pretraining", split="train")
+
+# Downstream Open TG-GATEs split
 ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_random")
 ```
 
