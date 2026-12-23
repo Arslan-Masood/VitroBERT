@@ -2,8 +2,9 @@
 
 [![Paper](https://img.shields.io/badge/Journal%20of%20Cheminformatics-10.1186%2Fs13321--025--01048--7-blue)](https://doi.org/10.1186/s13321-025-01048-7)
 [![Hugging Face](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Public-yellow)](https://huggingface.co/arslanmasood/VitroBERT-Public)
+[![HF Datasets](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Datasets-orange)](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb)
-[![Data](https://img.shields.io/badge/Figshare-Datasets-green)](https://doi.org/10.6084/m9.figshare.28692518)
+[![Data](https://img.shields.io/badge/Figshare-Archive-green)](https://doi.org/10.6084/m9.figshare.28692518)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
 **VitroBERT** extends chemical language model pretraining (MolBERT) with **large-scale *in vitro* biological assay supervision** (445k ChEMBL20 compounds across 1,243 biological assays in `VitroBERT-Public`) to learn biologically informed 768-D molecular embeddings for Drug-Induced Liver Injury (DILI) and general toxicity modeling.
@@ -103,6 +104,17 @@ X = featurizer.featurize(["CC(=O)Nc1ccc(O)cc1", "CC(=O)Oc1ccccc1C(=O)O"])
 ---
 
 ## Benchmark Results
+
+<p align="center">
+  <img src="assets/benchmarks.png" width="95%" alt="VitroBERT-Public Benchmark Comparison"/>
+</p>
+
+All public pretraining (ChEMBL20, 445k molecules × 1,243 assays) and downstream preclinical DILI datasets (Open TG-GATEs & DrugMatrix) are hosted directly on Hugging Face Datasets — load in 1 line:
+
+```python
+from datasets import load_dataset
+ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_random")
+```
 
 ### 1. Preclinical DILI — Open TG-GATEs (Paper Table 4, 8 Liver Biochemistry Endpoints)
 
