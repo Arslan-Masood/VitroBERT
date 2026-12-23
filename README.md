@@ -1,5 +1,6 @@
 # VitroBERT
 
+[![Project Page](https://img.shields.io/badge/Project-VitroBERT-0f766e)](https://arslan-masood.github.io/VitroBERT/)
 [![Paper](https://img.shields.io/badge/Paper-Journal%20of%20Cheminformatics-blue)](https://doi.org/10.1186/s13321-025-01048-7)
 [![Model](https://img.shields.io/badge/Model-VitroBERT--Public-yellow)](https://huggingface.co/arslanmasood/VitroBERT-Public)
 [![Datasets](https://img.shields.io/badge/Datasets-VitroBERT--Datasets-orange)](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets)
