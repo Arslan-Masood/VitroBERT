@@ -18,7 +18,7 @@ This repository provides the Python package, benchmarks, and Colab notebook for 
 ## Install
 
 ```bash
-pip install git+https://github.com/Arslan-Masood/VitroBERT.git
+pip install "vitrobert[data] @ git+https://github.com/Arslan-Masood/VitroBERT.git"
 ```
 
 ## Quickstart
@@ -79,7 +79,7 @@ ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_rando
   <img src="assets/benchmarks.png" width="95%" alt="VitroBERT-Public Benchmarks"/>
 </p>
 
-**Open TG-GATEs Liver Biochemistry** (Paper Table 4, 8 endpoints):
+**Open TG-GATEs Liver Biochemistry** (Paper Table 4):
 
 | Model | Random AUPR | Random ROC-AUC | Random MCC | Similarity AUPR | Similarity ROC-AUC | Similarity MCC |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |

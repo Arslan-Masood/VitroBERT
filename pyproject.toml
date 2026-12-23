@@ -46,7 +46,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0", "pandas>=1.5", "scikit-learn>=1.2"]
+data = ["datasets>=2.14.0", "pandas>=1.5", "pyarrow>=12.0"]
+dev = ["pytest>=7.0", "pandas>=1.5", "scikit-learn>=1.2", "datasets>=2.14.0"]
 molfeat = ["molfeat>=0.9.0", "datamol>=0.12.0"]
 deepchem = ["deepchem>=2.7.0"]
 
