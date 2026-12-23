@@ -39,6 +39,19 @@ vitrobert-embed --input molecules.csv --smiles-col SMILES --output embeddings.cs
 ```
 
 <details>
+<summary>Clinical DILI Ensemble Classifier + Uncertainty (<code>VitroBERTDILIPredictor</code>)</summary>
+
+```python
+from vitrobert import VitroBERTDILIPredictor
+
+dili = VitroBERTDILIPredictor.from_pretrained("arslanmasood/VitroBERT-Public")
+res = dili.predict("CC1=C(C)C2=C(CCC(C)(COC3=CC=C(CC4SC(=O)NC4=O)C=C3)O2)C(C)=C1O")  # Troglitazone
+print(res["p_dili"], res["p_std"], res["ci95"], res["conformal_set"], res["applicability_domain"])
+```
+
+</details>
+
+<details>
 <summary>Integrations: <code>scikit-learn</code> / <code>molfeat</code>, <code>DeepChem</code>, and native Hugging Face <code>transformers</code></summary>
 
 ```python

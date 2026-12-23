@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from vitrobert import VitroBERT, VitroBERTTokenizer, standardize_smiles
+from vitrobert import VitroBERT, VitroBERTDILIPredictor, VitroBERTTokenizer, standardize_smiles
 from vitrobert.integrations import VitroBERTFeaturizer, VitroBERTTransformer
 
 LOCAL_HF_DIR = os.environ.get("VITROBERT_TEST_MODEL_DIR", "/scratch/work/masooda1/VitroBERT_hf_model")
@@ -67,3 +67,22 @@ def test_model_embedding_and_integrations():
     dc_feat = VitroBERTFeaturizer(model_name=LOCAL_HF_DIR, device="cpu", largest_fragment_only=False)
     X_dc = dc_feat.featurize(smiles[:2])
     assert np.allclose(X_dc, emb[:2], atol=1e-5)
+
+
+@pytest.mark.skipif(
+    not (Path(LOCAL_HF_DIR) / "clinical_dili_ensemble.json").exists(),
+    reason="Local clinical DILI ensemble artifact not present",
+)
+def test_clinical_dili_predictor_and_uncertainty():
+    predictor = VitroBERTDILIPredictor.from_pretrained(LOCAL_HF_DIR, device="cpu")
+    res = predictor.predict([
+        "CC1=C(C)C2=C(CCC(C)(COC3=CC=C(CC4SC(=O)NC4=O)C=C3)O2)C(C)=C1O",  # Troglitazone
+        "CN(C)CCOC(c1ccccc1)c1ccccc1",                                      # Diphenhydramine
+        "not_a_smiles",
+    ])
+    assert len(res) == 3
+    assert res[0]["valid"] is True and res[1]["valid"] is True and res[2]["valid"] is False
+    assert 0.0 <= res[0]["p_dili"] <= 1.0
+    assert res[0]["p_std"] >= 0.0
+    assert res[0]["p_dili"] > res[1]["p_dili"]
+    assert res[0]["conformal_set"] in {"Elevated DILI Risk", "Low DILI Risk", "Uncertain (Abstain)"}
