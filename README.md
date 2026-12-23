@@ -39,16 +39,32 @@ vitrobert-embed --input molecules.csv --smiles-col SMILES --output embeddings.cs
 ```
 
 <details>
-<summary>Native <code>transformers</code>, <code>molfeat</code> / <code>scikit-learn</code>, and <code>DeepChem</code> wrappers</summary>
+<summary>Integrations: <code>scikit-learn</code> / <code>molfeat</code>, <code>DeepChem</code>, and native Hugging Face <code>transformers</code></summary>
 
 ```python
-# molfeat / scikit-learn
+# scikit-learn / molfeat
 from vitrobert.integrations import VitroBERTTransformer
 X = VitroBERTTransformer()(["CC(=O)Nc1ccc(O)cc1", "CC(=O)Oc1ccccc1C(=O)O"])
 
 # DeepChem
 from vitrobert.integrations import VitroBERTFeaturizer
 X = VitroBERTFeaturizer().featurize(["CC(=O)Nc1ccc(O)cc1", "CC(=O)Oc1ccccc1C(=O)O"])
+
+# Native Hugging Face transformers (without installing vitrobert)
+import torch
+from rdkit import Chem
+from transformers import AutoModel, AutoTokenizer
+
+def to_kekule(smi: str) -> str:
+    mol = Chem.MolFromSmiles(smi)
+    Chem.Kekulize(mol, clearAromaticFlags=True)
+    return Chem.MolToSmiles(mol, kekuleSmiles=True, canonical=True)
+
+tok = AutoTokenizer.from_pretrained("arslanmasood/VitroBERT-Public")
+enc = AutoModel.from_pretrained("arslanmasood/VitroBERT-Public").eval()
+inp = tok([to_kekule("CC(=O)Nc1ccc(O)cc1")], return_tensors="pt", padding="max_length", max_length=128)
+with torch.inference_mode():
+    emb = enc(**inp).pooler_output  # (1, 768)
 ```
 
 </details>
