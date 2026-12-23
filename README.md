@@ -4,6 +4,7 @@
 [![Paper](https://img.shields.io/badge/Paper-Journal%20of%20Cheminformatics-blue)](https://doi.org/10.1186/s13321-025-01048-7)
 [![Model](https://img.shields.io/badge/Model-VitroBERT--Public-yellow)](https://huggingface.co/arslanmasood/VitroBERT-Public)
 [![Datasets](https://img.shields.io/badge/Datasets-VitroBERT--Datasets-orange)](https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets)
+[![Demo](https://img.shields.io/badge/Space-VitroBERT--Explorer-teal)](https://huggingface.co/spaces/arslanmasood/VitroBERT-Explorer)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
