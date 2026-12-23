@@ -15,8 +15,8 @@ def main(argv=None) -> int:
     parser.add_argument("--smiles-col", default="SMILES", help="Name of SMILES column (default: SMILES).")
     parser.add_argument(
         "--model",
-        default="Arslan-Masood/VitroBERT-Public",
-        help="Hugging Face model ID or local path (default: Arslan-Masood/VitroBERT-Public).",
+        default="arslanmasood/VitroBERT-Public",
+        help="Hugging Face model ID or local path (default: arslanmasood/VitroBERT-Public).",
     )
     parser.add_argument("--batch-size", type=int, default=64, help="Batch size (default: 64).")
     parser.add_argument("--device", default=None, help="Device: cuda or cpu (default: auto).")

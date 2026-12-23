@@ -5,7 +5,7 @@ Prerequisites:
     1. Authenticate once with a Hugging Face Write token:
        huggingface-cli login   # or export HF_TOKEN=hf_...
     2. Run:
-       python scripts/upload_to_hf.py --model-dir /scratch/work/masooda1/VitroBERT_hf_model --repo-id Arslan-Masood/VitroBERT-Public
+       python scripts/upload_to_hf.py --model-dir /scratch/work/masooda1/VitroBERT_hf_model --repo-id arslanmasood/VitroBERT-Public
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ def main() -> None:
     parser.add_argument("--model-dir", required=True, type=Path, help="Local HF model directory.")
     parser.add_argument(
         "--repo-id",
-        default="Arslan-Masood/VitroBERT-Public",
+        default="arslanmasood/VitroBERT-Public",
         help="Target Hugging Face Hub repo ID.",
     )
     parser.add_argument("--private", action="store_true", help="Create private repo instead of public.")

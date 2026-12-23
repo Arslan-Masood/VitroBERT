@@ -1,6 +1,6 @@
 # VitroBERT-Public Community Launch & Visibility Kit
 
-Use these ready-to-post announcements once `Arslan-Masood/VitroBERT` (GitHub) and `Arslan-Masood/VitroBERT-Public` (Hugging Face) are live.
+Use these ready-to-post announcements once `Arslan-Masood/VitroBERT` (GitHub) and `arslanmasood/VitroBERT-Public` (Hugging Face) are live.
 
 ---
 
@@ -14,7 +14,7 @@ Most chemical language models (MolBERT, ChemBERTa, MoLFormer) learn molecular st
 
 In our *Journal of Cheminformatics* paper (**VitroBERT** — Aalto University & Johnson & Johnson, funded by EU AIDD-MSCA), we extended molecular BERT pretraining with **1,243 *in vitro* biological assay endpoints** alongside SMILES masking and 200 physicochemical properties.
 
-Today we are releasing the **modern PyTorch 2.x / Hugging Face `safetensors` checkpoint** (`Arslan-Masood/VitroBERT-Public`) with a clean pip-installable package, Google Colab quickstart, and `molfeat` / `DeepChem` integrations — no legacy environments required!
+Today we are releasing the **modern PyTorch 2.x / Hugging Face `safetensors` checkpoint** (`arslanmasood/VitroBERT-Public`) with a clean pip-installable package, Google Colab quickstart, and `molfeat` / `DeepChem` integrations — no legacy environments required!
 
 Highlights on public toxicity benchmarks (5-fold Bemis–Murcko scaffold CV, frozen embeddings + simple linear probe, zero fine-tuning):
 - **Open TG-GATEs Liver Biochemistry (paper Table 4):** +23% AUPR over MolBERT on random split (0.62 vs. 0.48), outperforming ChemBERTa-77M and MoLFormer-XL
@@ -25,11 +25,11 @@ Highlights on public toxicity benchmarks (5-fold Bemis–Murcko scaffold CV, fro
 Try it in 3 lines:
 ```python
 from vitrobert import VitroBERT
-model = VitroBERT.from_pretrained("Arslan-Masood/VitroBERT-Public")
+model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public")
 emb = model.embed(["CC(=O)Nc1ccc(O)cc1", "CC(=O)Oc1ccccc1C(=O)O"])
 ```
 
-- Hugging Face Model: https://huggingface.co/Arslan-Masood/VitroBERT-Public
+- Hugging Face Model: https://huggingface.co/arslanmasood/VitroBERT-Public
 - GitHub & Colab: https://github.com/Arslan-Masood/VitroBERT
 - Open-Access Paper: https://doi.org/10.1186/s13321-025-01048-7
 
@@ -46,7 +46,7 @@ We just released **VitroBERT-Public** on Hugging Face (pure PyTorch 2.x / `safet
 
 Instead of pretraining only on SMILES, VitroBERT jointly pretrains BERT on SMILES + 200 physchem props + **1,243 ChEMBL *in vitro* bioassays** (445k compounds).
 
-HF: https://huggingface.co/Arslan-Masood/VitroBERT-Public
+HF: https://huggingface.co/arslanmasood/VitroBERT-Public
 Code: https://github.com/Arslan-Masood/VitroBERT
 
 **Post 2:**
@@ -71,7 +71,7 @@ Paper (*Journal of Cheminformatics*, 2025): https://doi.org/10.1186/s13321-025-0
 Hi everyone — following up on our *Journal of Cheminformatics* (2025) paper (*VitroBert: modeling DILI by pretraining BERT on in vitro data*), we realized our original pretraining repo was stuck on Python 3.7 / legacy PyTorch Lightning and didn't host downloadable model weights.
 
 We just fixed that and released a clean modern PyTorch 2.x / Hugging Face `transformers` version of **VitroBERT-Public** (verified to `3.6e-7` MAE against the paper's embeddings):
-- **Hugging Face:** https://huggingface.co/Arslan-Masood/VitroBERT-Public
+- **Hugging Face:** https://huggingface.co/arslanmasood/VitroBERT-Public
 - **GitHub + Colab Quickstart:** https://github.com/Arslan-Masood/VitroBERT
 - **Paper (Open Access):** https://doi.org/10.1186/s13321-025-01048-7
 
@@ -86,7 +86,7 @@ Includes `molfeat` / `DeepChem` wrappers and the optional 1,243-task ChEMBL20 *i
 
 ## 4. Indexing & Discoverability Checklist (15 Minutes Total)
 
-1. **Hugging Face Papers:** Once `Arslan-Masood/VitroBERT-Public` is uploaded, link DOI `10.1186/s13321-025-01048-7` in the model card (already included!) and check `huggingface.co/papers`.
+1. **Hugging Face Papers:** Once `arslanmasood/VitroBERT-Public` is uploaded, link DOI `10.1186/s13321-025-01048-7` in the model card (already included!) and check `huggingface.co/papers`.
 2. **GitHub Topics & Description on `Arslan-Masood/VitroBERT`:**
    - Description: `VitroBERT: Biologically informed molecular BERT embeddings pretrained on large-scale in vitro assays for DILI and toxicity modeling (Journal of Cheminformatics, 2025)`
    - Topics: `dili`, `hepatotoxicity`, `toxicity-prediction`, `cheminformatics`, `molecular-representation`, `bert`, `huggingface`, `drug-discovery`, `smiles`, `admet`

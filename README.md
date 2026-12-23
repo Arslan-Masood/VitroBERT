@@ -1,7 +1,7 @@
 # VitroBERT: Modeling DILI & Toxicity by Pretraining BERT on *In Vitro* Data
 
 [![Paper](https://img.shields.io/badge/Journal%20of%20Cheminformatics-10.1186%2Fs13321--025--01048--7-blue)](https://doi.org/10.1186/s13321-025-01048-7)
-[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Public-yellow)](https://huggingface.co/Arslan-Masood/VitroBERT-Public)
+[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-VitroBERT--Public-yellow)](https://huggingface.co/arslanmasood/VitroBERT-Public)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb)
 [![Data](https://img.shields.io/badge/Figshare-Datasets-green)](https://doi.org/10.6084/m9.figshare.28692518)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
@@ -29,7 +29,7 @@ pip install git+https://github.com/Arslan-Masood/VitroBERT.git
 ```python
 from vitrobert import VitroBERT
 
-model = VitroBERT.from_pretrained("Arslan-Masood/VitroBERT-Public")
+model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public")
 embeddings = model.embed([
     "CC(=O)Nc1ccc(O)cc1",      # Acetaminophen
     "CC(=O)Oc1ccccc1C(=O)O",   # Aspirin
@@ -41,7 +41,7 @@ print(embeddings.shape)  # (3, 768)
 ### Optional: Predict 1,243 ChEMBL20 *In Vitro* Assays
 
 ```python
-model = VitroBERT.from_pretrained("Arslan-Masood/VitroBERT-Public", load_heads=True)
+model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public", load_heads=True)
 assay_probs, valid = model.predict_invitro(["CC(=O)Nc1ccc(O)cc1"])
 print(assay_probs.shape)  # (1, 1243)
 ```
@@ -64,8 +64,8 @@ def to_kekule(smi: str) -> str:
     Chem.Kekulize(mol, clearAromaticFlags=True)
     return Chem.MolToSmiles(mol, kekuleSmiles=True, canonical=True)
 
-tokenizer = AutoTokenizer.from_pretrained("Arslan-Masood/VitroBERT-Public")
-encoder = AutoModel.from_pretrained("Arslan-Masood/VitroBERT-Public").eval()
+tokenizer = AutoTokenizer.from_pretrained("arslanmasood/VitroBERT-Public")
+encoder = AutoModel.from_pretrained("arslanmasood/VitroBERT-Public").eval()
 
 inputs = tokenizer([to_kekule("CC(=O)Nc1ccc(O)cc1")], return_tensors="pt", padding="max_length", max_length=128)
 with torch.inference_mode():

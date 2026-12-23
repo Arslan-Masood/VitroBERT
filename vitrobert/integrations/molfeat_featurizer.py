@@ -33,7 +33,7 @@ class VitroBERTTransformer(_BaseTransformer):
 
     def __init__(
         self,
-        model_name: str = "Arslan-Masood/VitroBERT-Public",
+        model_name: str = "arslanmasood/VitroBERT-Public",
         pooling: str = "pooler",
         batch_size: int = 64,
         device: Optional[str] = None,

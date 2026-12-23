@@ -13,7 +13,7 @@ from transformers import BertModel
 
 from vitrobert.tokenizer import VitroBERTTokenizer
 
-DEFAULT_HF_REPO = "Arslan-Masood/VitroBERT-Public"
+DEFAULT_HF_REPO = "arslanmasood/VitroBERT-Public"
 
 
 class VitroBERT(nn.Module):
@@ -21,7 +21,7 @@ class VitroBERT(nn.Module):
 
     Example:
         >>> from vitrobert import VitroBERT
-        >>> model = VitroBERT.from_pretrained("Arslan-Masood/VitroBERT-Public")
+        >>> model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public")
         >>> emb = model.embed(["CC(=O)Oc1ccccc1C(=O)O", "CC(=O)Nc1ccc(O)cc1"])
         >>> emb.shape
         (2, 768)
