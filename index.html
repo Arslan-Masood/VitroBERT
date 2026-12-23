@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VitroBERT: Modeling DILI by Pretraining BERT on In Vitro Data</title>
+  <meta name="description" content="VitroBERT extends molecular BERT pretraining with large-scale in vitro biological assay supervision for drug-induced liver injury (DILI) and toxicity modeling. Published in Journal of Cheminformatics (2025)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #4338ca;
+      --accent-hover: #3730a3;
+      --accent-soft: #eef2ff;
+      --emerald: #059669;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 12px;
+      --max-w: 960px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top nav */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .nav-brand {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+    .nav-brand span { color: var(--accent); }
+    .nav-links {
+      display: flex;
+      gap: 1.25rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+    .nav-links a { color: var(--text-muted); }
+    .nav-links a:hover { color: var(--accent); text-decoration: none; }
+
+    /* Main container */
+    main {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 1.5rem 4rem;
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 3.5rem 0 2.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .venue-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.3rem 0.85rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 1.15rem;
+    }
+    h1 {
+      font-size: clamp(1.85rem, 3.6vw, 2.55rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.18;
+      margin-bottom: 1.25rem;
+      color: var(--text);
+    }
+    .authors {
+      font-size: 0.98rem;
+      color: var(--text);
+      max-width: 780px;
+      margin: 0 auto 0.6rem;
+      line-height: 1.7;
+    }
+    .authors sup {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.72em;
+      margin-left: 1px;
+    }
+    .affiliations {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      max-width: 760px;
+      margin: 0 auto 1.75rem;
+    }
+    .affiliations sup { font-weight: 600; color: var(--accent); }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.65rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.58rem 1.1rem;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #ffffff;
+    }
+
+    /* Sections */
+    section {
+      padding: 2.5rem 0 0;
+    }
+    h2 {
+      font-size: 1.38rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.9rem;
+      color: var(--text);
+    }
+    p {
+      color: var(--text-muted);
+      font-size: 0.96rem;
+      margin-bottom: 0.9rem;
+    }
+
+    /* Highlights grid */
+    .highlights {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.9rem;
+      margin-top: 1.25rem;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1rem;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.35rem;
+      line-height: 1.4;
+    }
+
+    /* Figure box */
+    .figure-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin: 1.1rem 0;
+      text-align: center;
+    }
+    .figure-card img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .figure-card.narrow img { max-width: 620px; }
+    .figure-caption {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 0.85rem;
+      text-align: left;
+      line-height: 1.55;
+    }
+
+    /* Method pillars */
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.9rem;
+      margin-top: 1rem;
+    }
+    .pillar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }
+    .pillar h3 {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.35rem;
+    }
+    .pillar p {
+      font-size: 0.85rem;
+      margin-bottom: 0;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.65rem;
+    }
+    .tab-btn {
+      padding: 0.45rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: var(--surface); color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #c7d2fe;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin: 0.9rem 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 0.65rem 0.85rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface);
+      font-weight: 600;
+      color: var(--text);
+    }
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: center; }
+    tr.highlight-row td {
+      background: #f5f7ff;
+      font-weight: 600;
+      color: var(--text);
+    }
+    code.inline {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82em;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.1rem 0.35rem;
+      border-radius: 5px;
+      color: var(--text);
+    }
+
+    /* Code blocks */
+    .code-block {
+      position: relative;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: var(--radius);
+      padding: 1.05rem 1.2rem;
+      margin: 0.85rem 0;
+      overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+    .code-block pre { margin: 0; }
+    .copy-btn {
+      position: absolute;
+      top: 0.65rem;
+      right: 0.65rem;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      padding: 0.25rem 0.6rem;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.74rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+    footer {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 1.75rem 1.5rem 2.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 780px) {
+      .highlights { grid-template-columns: repeat(2, 1fr); }
+      .pillars { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a href="#" class="nav-brand"><span>Vitro</span>BERT</a>
+      <div class="nav-links">
+        <a href="#abstract">Abstract</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+        <a href="#datasets">Datasets</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#citation">Citation</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <!-- Hero -->
+    <header class="hero">
+      <div class="venue-badge">
+        <i class="fa-solid fa-book-open"></i>
+        Journal of Cheminformatics (2025) 17:119 &middot; Open Access
+      </div>
+      <h1>VitroBERT: Modeling DILI by Pretraining BERT on <em>In Vitro</em> Data</h1>
+      <div class="authors">
+        Muhammad Arslan Masood<sup>1,2*</sup>,
+        Anamya Ajjolli Nagaraja<sup>1</sup>,
+        Katia Belaid<sup>1</sup>,
+        Natalie Mesens<sup>1</sup>,
+        Hugo Ceulemans<sup>1</sup>,
+        Samuel Kaski<sup>2,3,4</sup>,
+        Dorota Herman<sup>1</sup>,
+        Markus Heinonen<sup>2</sup>
+      </div>
+      <div class="affiliations">
+        <sup>1</sup>Johnson &amp; Johnson, Beerse, Belgium &nbsp;&middot;&nbsp;
+        <sup>2</sup>Aalto University, Espoo, Finland &nbsp;&middot;&nbsp;
+        <sup>3</sup>ELLIS Institute Finland &nbsp;&middot;&nbsp;
+        <sup>4</sup>University of Manchester, UK
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://doi.org/10.1186/s13321-025-01048-7" target="_blank" rel="noopener">
+          <i class="fa-regular fa-file-lines"></i> Paper
+        </a>
+        <a class="btn" href="https://github.com/Arslan-Masood/VitroBERT" target="_blank" rel="noopener">
+          <i class="fa-brands fa-github"></i> Code
+        </a>
+        <a class="btn" href="https://huggingface.co/arslanmasood/VitroBERT-Public" target="_blank" rel="noopener">
+          <i class="fa-solid fa-cube"></i> HF Model
+        </a>
+        <a class="btn" href="https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets" target="_blank" rel="noopener">
+          <i class="fa-solid fa-database"></i> HF Datasets
+        </a>
+        <a class="btn" href="https://colab.research.google.com/github/Arslan-Masood/VitroBERT/blob/main/notebooks/VitroBERT_Quickstart.ipynb" target="_blank" rel="noopener">
+          <i class="fa-solid fa-play"></i> Colab
+        </a>
+      </div>
+    </header>
+
+    <!-- Abstract & Highlights -->
+    <section id="abstract">
+      <h2>Abstract</h2>
+      <p>
+        Drug-induced liver injury (DILI) remains a major challenge in drug development due to biological complexity, limited labeled <em>in vivo</em> data, and severe class imbalance. While unsupervised chemical language models learn molecular structure from SMILES strings, they lack supervision on how compounds interact with biological systems. We introduce <strong>VitroBERT</strong>, a BERT encoder pretrained jointly on SMILES masking, physicochemical descriptors, and large-scale <em>in vitro</em> biological assay profiles to learn biologically informed 768-D molecular embeddings. When transferred to preclinical DILI and public toxicity endpoints, VitroBERT substantially outperforms unsupervised chemical pretraining (MolBERT, ChemBERTa, MoLFormer), and weighted focal loss further mitigates severe class imbalance.
+      </p>
+
+      <div class="highlights">
+        <div class="stat-card">
+          <div class="stat-value">+29%</div>
+          <div class="stat-label">Preclinical biochemistry AUPR gain over MolBERT (internal DILI)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">+23%</div>
+          <div class="stat-label">Open TG-GATEs AUPR gain over MolBERT (<code>VitroBERT-Public</code>)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">0.801 / 0.853</div>
+          <div class="stat-label">ROC-AUC on Tox21 / ClinTox (5-fold scaffold CV, frozen probe)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">445K &times; 1,243</div>
+          <div class="stat-label">ChEMBL20 compounds &amp; <em>in vitro</em> assays used for public pretraining</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Method -->
+    <section id="method">
+      <h2>Method</h2>
+      <p>
+        VitroBERT initializes a 12-layer BERT encoder (768 hidden dimension, 12 attention heads, ~85M parameters) from MolBERT and optimizes three task-specific heads jointly before freezing the encoder for downstream toxicity prediction.
+      </p>
+      <div class="figure-card narrow">
+        <img src="static/figures/overview.png" alt="Overview of the VitroBERT architecture" />
+        <div class="figure-caption">
+          <strong>Figure 1.</strong> VitroBERT jointly trains a shared BERT encoder on corrupted SMILES (masked language modeling) and clean SMILES (200 RDKit physicochemical properties and large-scale binary <em>in vitro</em> assays with weighted focal loss). The frozen encoder produces biologically informed embeddings for downstream preclinical and clinical toxicity models.
+        </div>
+      </div>
+      <div class="pillars">
+        <div class="pillar">
+          <h3>1. SMILES Masking Head</h3>
+          <p>Learns chemical syntax and local/global structural context via 15% token masking on Kekulized SMILES.</p>
+        </div>
+        <div class="pillar">
+          <h3>2. Physicochemical Head</h3>
+          <p>Predicts 200 normalized RDKit descriptors (MSE loss), grounding embeddings in intrinsic molecular properties.</p>
+        </div>
+        <div class="pillar">
+          <h3>3. <em>In Vitro</em> Bioassay Head</h3>
+          <p>Models cellular/target interactions across 1,243 ChEMBL20 assays (or ~1,200 internal DILI assays) using weighted focal loss.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results">
+      <h2>Results</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tab-fig">Summary Figure</button>
+        <button class="tab-btn" data-tab="tab-public">Public Benchmarks (Table 4 &amp; MoleculeNet)</button>
+        <button class="tab-btn" data-tab="tab-internal">Internal DILI &amp; SIDER (Table 3)</button>
+      </div>
+
+      <div id="tab-fig" class="tab-panel active">
+        <div class="figure-card">
+          <img src="static/figures/benchmarks.png" alt="VitroBERT-Public benchmark comparison across Open TG-GATEs, Tox21, ClinTox, DILIst, and DrugMatrix" />
+          <div class="figure-caption">
+            <strong>Figure 2.</strong> (A) Open TG-GATEs liver biochemistry AUPR (Paper Table 4, random split, weighted focal loss MLP, 5 seeds). (B–C) Generalization of frozen <code>VitroBERT-Public</code> embeddings with an L2 logistic regression probe across Tox21 (12 tasks), ClinTox (<code>CT_TOX</code>), DILIst, and DrugMatrix under 5-fold Bemis–Murcko scaffold cross-validation.
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-public" class="tab-panel">
+        <p><strong>Open TG-GATEs Liver Biochemistry</strong> (Paper Table 4, 8 endpoints, Weighted Focal Loss MLP, 5 random seeds):</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th class="num">Random AUPR</th>
+                <th class="num">Random ROC-AUC</th>
+                <th class="num">Random MCC</th>
+                <th class="num">Similarity AUPR</th>
+                <th class="num">Similarity ROC-AUC</th>
+                <th class="num">Similarity MCC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>ChemBERTa-77M-MLM</td><td class="num">0.41 &plusmn; 0.017</td><td class="num">0.42 &plusmn; 0.036</td><td class="num">0.16 &plusmn; 0.021</td><td class="num">0.37 &plusmn; 0.016</td><td class="num">0.51 &plusmn; 0.024</td><td class="num">0.26 &plusmn; 0.030</td></tr>
+              <tr><td>ChemBERTa-77M-MTR</td><td class="num">0.48 &plusmn; 0.025</td><td class="num">0.55 &plusmn; 0.013</td><td class="num">0.24 &plusmn; 0.022</td><td class="num">0.32 &plusmn; 0.028</td><td class="num">0.47 &plusmn; 0.023</td><td class="num">0.22 &plusmn; 0.018</td></tr>
+              <tr><td>MoLFormer-XL-10pct</td><td class="num">0.46 &plusmn; 0.045</td><td class="num">0.48 &plusmn; 0.029</td><td class="num">0.23 &plusmn; 0.022</td><td class="num"><strong>0.40 &plusmn; 0.105</strong></td><td class="num">0.53 &plusmn; 0.085</td><td class="num">0.28 &plusmn; 0.085</td></tr>
+              <tr><td>MolBERT</td><td class="num">0.48 &plusmn; 0.015</td><td class="num">0.62 &plusmn; 0.025</td><td class="num">0.30 &plusmn; 0.024</td><td class="num">0.37 &plusmn; 0.027</td><td class="num">0.48 &plusmn; 0.022</td><td class="num">0.25 &plusmn; 0.033</td></tr>
+              <tr class="highlight-row"><td>VitroBERT-Public</td><td class="num">0.62 &plusmn; 0.066</td><td class="num">0.68 &plusmn; 0.031</td><td class="num">0.37 &plusmn; 0.037</td><td class="num">0.40 &plusmn; 0.037</td><td class="num">0.55 &plusmn; 0.043</td><td class="num">0.31 &plusmn; 0.027</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p style="margin-top:1.1rem;"><strong>Additional Public Toxicity Benchmarks</strong> (Frozen embeddings + L2 Logistic Regression, 5-fold Bemis–Murcko scaffold CV):</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Benchmark (N, Tasks)</th>
+                <th>Representation</th>
+                <th class="num">AUPR</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">MCC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td rowspan="4"><strong>Tox21</strong> (7,831, 12)</td><td>ECFP4</td><td class="num">0.309 &plusmn; 0.060</td><td class="num">0.720 &plusmn; 0.031</td><td class="num">0.267 &plusmn; 0.021</td></tr>
+              <tr><td>MolBERT</td><td class="num">0.343 &plusmn; 0.041</td><td class="num">0.773 &plusmn; 0.025</td><td class="num">0.295 &plusmn; 0.025</td></tr>
+              <tr class="highlight-row"><td>VitroBERT-Public</td><td class="num">0.403 &plusmn; 0.037</td><td class="num">0.801 &plusmn; 0.024</td><td class="num">0.336 &plusmn; 0.027</td></tr>
+              <tr class="highlight-row"><td>VitroBERT-Public + ECFP4</td><td class="num">0.408 &plusmn; 0.037</td><td class="num">0.802 &plusmn; 0.021</td><td class="num">0.365 &plusmn; 0.032</td></tr>
+              <tr><td rowspan="4"><strong>ClinTox</strong> (1,478, 1)</td><td>ECFP4</td><td class="num">0.318 &plusmn; 0.085</td><td class="num">0.739 &plusmn; 0.049</td><td class="num">0.276 &plusmn; 0.090</td></tr>
+              <tr><td>MolBERT</td><td class="num">0.419 &plusmn; 0.085</td><td class="num">0.828 &plusmn; 0.039</td><td class="num">0.323 &plusmn; 0.084</td></tr>
+              <tr class="highlight-row"><td>VitroBERT-Public</td><td class="num">0.420 &plusmn; 0.099</td><td class="num">0.853 &plusmn; 0.039</td><td class="num">0.383 &plusmn; 0.112</td></tr>
+              <tr class="highlight-row"><td>VitroBERT-Public + ECFP4</td><td class="num">0.443 &plusmn; 0.118</td><td class="num">0.824 &plusmn; 0.035</td><td class="num">0.429 &plusmn; 0.085</td></tr>
+              <tr><td rowspan="3"><strong>DILIst</strong> (1,111, 1)</td><td>ECFP4</td><td class="num">0.715 &plusmn; 0.037</td><td class="num">0.573 &plusmn; 0.047</td><td class="num">0.110 &plusmn; 0.055</td></tr>
+              <tr><td>MolBERT</td><td class="num">0.747 &plusmn; 0.039</td><td class="num">0.625 &plusmn; 0.031</td><td class="num">0.182 &plusmn; 0.080</td></tr>
+              <tr class="highlight-row"><td>VitroBERT-Public</td><td class="num">0.751 &plusmn; 0.053</td><td class="num">0.630 &plusmn; 0.030</td><td class="num">0.180 &plusmn; 0.038</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="tab-internal" class="tab-panel">
+        <p><strong>Preclinical (Internal Biochemistry &amp; Pathology) and Clinical (SIDER) AUPR</strong> (Paper Table 3, 5 random seeds):</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Features</th>
+                <th>Head</th>
+                <th>Loss</th>
+                <th class="num">Biochemistry (8)</th>
+                <th class="num">Pathology (12)</th>
+                <th class="num">Clinical SIDER (30)</th>
+                <th class="num">Combined</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>ECFP</td><td>RF</td><td>&mdash;</td><td class="num">0.37 &plusmn; 0.031</td><td class="num">0.21 &plusmn; 0.014</td><td class="num">0.26 &plusmn; 0.011</td><td class="num">0.27 &plusmn; 0.017</td></tr>
+              <tr><td>ECFP</td><td>MLP</td><td>FL</td><td class="num">0.38 &plusmn; 0.068</td><td class="num">0.30 &plusmn; 0.013</td><td class="num">0.26 &plusmn; 0.016</td><td class="num">0.28 &plusmn; 0.021</td></tr>
+              <tr><td>MolBERT</td><td>MLP</td><td>FL</td><td class="num">0.36 &plusmn; 0.110</td><td class="num">0.26 &plusmn; 0.024</td><td class="num"><strong>0.31 &plusmn; 0.021</strong></td><td class="num">0.31 &plusmn; 0.023</td></tr>
+              <tr><td>PhyschemBERT-internal</td><td>MLP</td><td>FL<sup>w</sup></td><td class="num">0.45 &plusmn; 0.035</td><td class="num">0.28 &plusmn; 0.023</td><td class="num">0.29 &plusmn; 0.024</td><td class="num">0.31 &plusmn; 0.022</td></tr>
+              <tr class="highlight-row"><td>VitroBERT-internal</td><td>MLP</td><td>FL<sup>w</sup></td><td class="num">0.51 &plusmn; 0.039</td><td class="num">0.31 &plusmn; 0.018</td><td class="num">0.30 &plusmn; 0.026</td><td class="num">0.34 &plusmn; 0.022</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Datasets -->
+    <section id="datasets">
+      <h2>Datasets</h2>
+      <p>
+        Both the curated ChEMBL20 <em>in vitro</em> pretraining dataset and the downstream preclinical DILI benchmarks are hosted on Hugging Face at <a href="https://huggingface.co/datasets/arslanmasood/VitroBERT-Datasets" target="_blank" rel="noopener"><code>arslanmasood/VitroBERT-Datasets</code></a>.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th>Dataset</th>
+              <th>Config Name</th>
+              <th class="num">Molecules</th>
+              <th>Targets</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Pretraining</strong></td><td>ChEMBL20 <em>in vitro</em></td><td><code class="inline">chembl20_invitro_pretraining</code></td><td class="num">445,417</td><td>1,243 binary assays</td></tr>
+            <tr><td><strong>Downstream</strong></td><td>Open TG-GATEs Biochem (Random)</td><td><code class="inline">tggates_biochemistry_random</code></td><td class="num">109 / 24</td><td>7 liver enzymes</td></tr>
+            <tr><td><strong>Downstream</strong></td><td>Open TG-GATEs Biochem (Similarity)</td><td><code class="inline">tggates_biochemistry_similarity</code></td><td class="num">110 / 23</td><td>7 liver enzymes</td></tr>
+            <tr><td><strong>Downstream</strong></td><td>Open TG-GATEs Histopathology</td><td><code class="inline">tggates_histopathology</code></td><td class="num">129</td><td>13 pathology endpoints</td></tr>
+            <tr><td><strong>Downstream</strong></td><td>DrugMatrix Biochem</td><td><code class="inline">drugmatrix_biochemistry</code></td><td class="num">320</td><td>5 liver enzymes</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <button class="copy-btn" data-copy="code-ds">Copy</button>
+<pre id="code-ds">from datasets import load_dataset
+
+# Curated ChEMBL20 in vitro pretraining matrix (445k molecules x 1,243 assays)
+pretrain = load_dataset("arslanmasood/VitroBERT-Datasets", "chembl20_invitro_pretraining", split="train")
+
+# Downstream Open TG-GATEs liver biochemistry split
+ds = load_dataset("arslanmasood/VitroBERT-Datasets", "tggates_biochemistry_random")</pre>
+      </div>
+    </section>
+
+    <!-- Quickstart -->
+    <section id="quickstart">
+      <h2>Quickstart</h2>
+      <div class="code-block">
+        <button class="copy-btn" data-copy="code-install">Copy</button>
+<pre id="code-install">pip install git+https://github.com/Arslan-Masood/VitroBERT.git</pre>
+      </div>
+      <div class="code-block">
+        <button class="copy-btn" data-copy="code-embed">Copy</button>
+<pre id="code-embed">from vitrobert import VitroBERT
+
+model = VitroBERT.from_pretrained("arslanmasood/VitroBERT-Public")
+embeddings = model.embed([
+    "CC(=O)Nc1ccc(O)cc1",      # Acetaminophen
+    "CC(=O)Oc1ccccc1C(=O)O",   # Aspirin
+    "CCCC(CCC)C(=O)O",         # Valproic acid
+])
+print(embeddings.shape)  # (3, 768)</pre>
+      </div>
+    </section>
+
+    <!-- Citation -->
+    <section id="citation">
+      <h2>Citation</h2>
+      <div class="code-block">
+        <button class="copy-btn" data-copy="code-bib">Copy</button>
+<pre id="code-bib">@article{masood2025vitrobert,
+  title={VitroBert: modeling DILI by pretraining BERT on in vitro data},
+  author={Masood, Muhammad Arslan and Nagaraja, Anamya Ajjolli and Belaid, Katia and Mesens, Natalie and Ceulemans, Hugo and Kaski, Samuel and Herman, Dorota and Heinonen, Markus},
+  journal={Journal of Cheminformatics},
+  volume={17},
+  number={1},
+  pages={119},
+  year={2025},
+  publisher={Springer},
+  doi={10.1186/s13321-025-01048-7}
+}</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>
+      Funded by EU Horizon 2020 Marie Sk&#322;odowska-Curie Grant No. 956832 (AIDD), Academy of Finland FCAI, and UKRI Turing AI Fellowship [EP/W002973/1].
+    </div>
+    <div>
+      <a href="https://doi.org/10.1186/s13321-025-01048-7" target="_blank" rel="noopener">DOI</a> &middot;
+      <a href="https://github.com/Arslan-Masood/VitroBERT" target="_blank" rel="noopener">GitHub</a> &middot;
+      <a href="https://huggingface.co/arslanmasood/VitroBERT-Public" target="_blank" rel="noopener">Hugging Face</a>
+    </div>
+  </footer>
+
+  <script>
+    // Result tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Copy buttons
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const text = document.getElementById(btn.dataset.copy).innerText;
+        navigator.clipboard.writeText(text).then(() => {
+          const orig = btn.innerText;
+          btn.innerText = 'Copied';
+          setTimeout(() => (btn.innerText = orig), 1500);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
