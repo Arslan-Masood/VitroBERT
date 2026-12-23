@@ -1,15 +1,20 @@
-"""Train and export the calibrated 20-model Clinical DILI Uncertainty Ensemble for VitroBERT.
+"""Train and export the calibrated 5-Seed Balanced Random Forest Clinical DILI Predictor for VitroBERT.
 
 Architecture (selected via 5-fold Bemis-Murcko Scaffold Cross-Validation on FDA DILIrank 2.0):
-  - Heterogeneous 20-member ensemble operating on L2-normalized 768-D VitroBERT-Public embeddings:
-      * 10 Stratified-Bootstrap Residual MLPs (768 -> 64 -> 1, LayerNorm + SiLU + skip + OOB Platt scaling)
-      * 10 Stratified-Bootstrap RBF-Kernel Logistic Classifiers over the 562 FDA DILIrank 2.0 support vectors
-  - Out-of-fold Scaffold-CV calibration & uncertainty quantification:
-      * Epistemic uncertainty: ensemble standard deviation (`p_std`) and 95% credible interval (`[ci95_low, ci95_high]`)
-      * Mondrian (class-conditional) Inductive/Cross-Conformal p-values & 90%-coverage prediction sets:
-        `Elevated DILI Risk`, `Low DILI Risk`, or `Uncertain (Abstain)`
-      * Applicability Domain (OOD check): exact 1024-bit Morgan (ECFP4, radius=2) Tanimoto similarity +
-        VitroBERT cosine similarity to the nearest FDA DILIrank 2.0 clinical reference compound.
+  - Input domain: Organic small molecules strictly within VitroBERT's <= 128 total token limit
+    (<= 126 Kekulized SMILES tokens + [CLS] + [SEP]; zero SMILES truncation allowed).
+  - Single-family 5-seed ensemble operating on L2-normalized 768-D VitroBERT-Public embeddings:
+      * 5 Balanced Random Forests (seeds 0..4, 200 trees each = 1,000 trees total, class_weight="balanced")
+      * Held-out fold class-balanced Platt calibration on log-odds so 0.50 (50.0%) is the exact natural Bayes cutoff
+  - Epistemic & bootstrap uncertainty quantification:
+      * Wager-Hastie-Efron (2014, JMLR) Infinitesimal Jackknife (IJ) bootstrap standard error mapped
+        through the Platt calibration Jacobian (`p_std`), combined with inter-seed variance
+      * Embedding-distance-weighted uncertainty score (`IJ + Dist`) for selective confidence ranking
+  - Explicit 3-tier Applicability Domain (AD) against the 95% FDA DILIrank 2.0 training envelope:
+      * Hard sequence gate (<= 128 tokens)
+      * Physicochemical 95th/99th percentiles (MW, TPSA)
+      * Structural similarity (1024-bit Morgan ECFP4 Tanimoto 5th percentile)
+      * Biological embedding density (Top-5 VitroBERT cosine similarity 5th percentile)
 """
 
 from __future__ import annotations
@@ -22,33 +27,22 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from rdkit import Chem, RDLogger
-from rdkit.Chem import rdFingerprintGenerator
+from rdkit import Chem, DataStructs, RDLogger
+from rdkit.Chem import Descriptors, rdFingerprintGenerator
 from rdkit.Chem.Scaffolds import MurckoScaffold
-from sklearn.decomposition import PCA
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble._forest import _generate_sample_indices
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
-from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.metrics import average_precision_score, balanced_accuracy_score, brier_score_loss, roc_auc_score
+from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 
-from vitrobert import VitroBERT, standardize_smiles
+from vitrobert import VitroBERT, VitroBERTTokenizer, standardize_smiles
 
 RDLogger.DisableLog("rdApp.*")
 
-
-class ResidualDILIMLP(nn.Module):
-    def __init__(self, in_dim: int = 768, hidden: int = 64, drop: float = 0.40) -> None:
-        super().__init__()
-        self.fc1 = nn.Linear(in_dim, hidden)
-        self.ln1 = nn.LayerNorm(hidden)
-        self.drop = nn.Dropout(drop)
-        self.fc2 = nn.Linear(hidden, 1)
-        self.skip = nn.Linear(in_dim, 1)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        h = F.silu(self.ln1(self.fc1(x)))
-        return (self.fc2(self.drop(h)) + 0.3 * self.skip(x)).squeeze(-1)
+SEEDS = (0, 1, 2, 3, 4)
+N_TREES_PER_SEED = 200
+PLATT_EPS = 1e-3
 
 
 def get_scaffold(smi: str) -> str:
@@ -59,102 +53,165 @@ def get_scaffold(smi: str) -> str:
     return scaf if scaf else "acyclic"
 
 
-def ece_score(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> float:
+def balanced_ece_score(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> float:
+    p = np.clip(y_prob, 1e-6, 1.0 - 1e-6)
+    w = np.where(y_true == 1, 0.5 / (y_true == 1).mean(), 0.5 / (y_true == 0).mean())
     bins = np.linspace(0.0, 1.0, n_bins + 1)
     ece = 0.0
     for i in range(n_bins):
-        m = (y_prob >= bins[i]) & (y_prob < bins[i + 1] if i < n_bins - 1 else y_prob <= bins[i + 1])
+        m = (p >= bins[i]) & (p < bins[i + 1] if i < n_bins - 1 else p <= bins[i + 1])
         if m.sum() > 0:
-            ece += (m.sum() / len(y_true)) * abs(float(y_true[m].mean() - y_prob[m].mean()))
+            w_bin = w[m].sum() / w.sum()
+            emp_bal = (w[m] * y_true[m]).sum() / w[m].sum()
+            pred_bal = (w[m] * p[m]).sum() / w[m].sum()
+            ece += float(w_bin * abs(emp_bal - pred_bal))
     return float(ece)
 
 
-def fit_hybrid_ensemble(
-    X_unit_tr: np.ndarray,
-    y_tr: np.ndarray,
-    device: str,
-    n_mlp: int = 10,
-    n_rbf: int = 10,
-    rbf_gamma: float = 2.5,
-    seed: int = 42,
-):
-    mu = X_unit_tr.mean(axis=0, keepdims=True).astype(np.float32)
-    sd = (X_unit_tr.std(axis=0, keepdims=True) + 1e-6).astype(np.float32)
-    X_std = ((X_unit_tr - mu) / sd).astype(np.float32)
+def fit_5seed_balanced_rf(X_tr: np.ndarray, y_tr: np.ndarray):
+    """Fit 5-seed Balanced Random Forest with balanced-prior Platt calibration and exact IJ counts."""
+    skf = StratifiedKFold(n_splits=len(SEEDS), shuffle=True, random_state=42)
+    forests = []
+    for seed, (sub_tr, sub_cal) in zip(SEEDS, skf.split(X_tr, y_tr)):
+        n_sub = len(sub_tr)
+        rf = RandomForestClassifier(
+            n_estimators=N_TREES_PER_SEED,
+            min_samples_leaf=1,
+            class_weight="balanced",
+            bootstrap=True,
+            random_state=seed,
+            n_jobs=4,
+        ).fit(X_tr[sub_tr], y_tr[sub_tr])
 
-    rng = np.random.RandomState(seed)
-    pos_idx = np.where(y_tr == 1)[0]
-    neg_idx = np.where(y_tr == 0)[0]
+        cal_p = np.clip(rf.predict_proba(X_tr[sub_cal])[:, 1], PLATT_EPS, 1.0 - PLATT_EPS)
+        cal_lg = np.log(cal_p / (1.0 - cal_p)).reshape(-1, 1)
+        platt = LogisticRegression(C=1.0, class_weight="balanced").fit(cal_lg, y_tr[sub_cal])
+        platt_a = float(platt.coef_[0, 0])
+        platt_b = float(platt.intercept_[0])
 
-    mlp_models = []
-    for m in range(n_mlp):
-        b_pos = rng.choice(pos_idx, size=len(pos_idx), replace=True)
-        b_neg = rng.choice(neg_idx, size=len(neg_idx), replace=True)
-        b_idx = np.concatenate([b_pos, b_neg])
-        oob_idx = np.setdiff1d(np.arange(len(y_tr)), np.unique(b_idx))
+        B = len(rf.estimators_)
+        inbag = np.zeros((n_sub, B), dtype=np.uint8)
+        for b_idx, est in enumerate(rf.estimators_):
+            idx_b = _generate_sample_indices(est.random_state, n_sub, n_sub)
+            inbag[:, b_idx] = np.bincount(idx_b, minlength=n_sub).astype(np.uint8)
 
-        torch.manual_seed(100 + seed + m)
-        net = ResidualDILIMLP(X_unit_tr.shape[1], hidden=64, drop=0.40).to(device)
-        opt = torch.optim.AdamW(net.parameters(), lr=1.5e-3, weight_decay=3e-2)
-        xb = torch.tensor(X_std[b_idx], dtype=torch.float32, device=device)
-        yb = torch.tensor(y_tr[b_idx], dtype=torch.float32, device=device)
-        pos_w = torch.tensor([float(len(neg_idx)) / max(1.0, float(len(pos_idx)))], device=device)
-        crit = nn.BCEWithLogitsLoss(pos_weight=pos_w)
+        forests.append({
+            "seed": int(seed),
+            "rf": rf,
+            "n_sub": int(n_sub),
+            "inbag": inbag,
+            "platt_a": platt_a,
+            "platt_b": platt_b,
+        })
+    return forests
 
-        net.train()
-        for _ in range(45):
-            opt.zero_grad()
-            loss = crit(net(xb), yb)
-            loss.backward()
-            opt.step()
 
-        net.eval()
-        platt_a, platt_b = 1.0, 0.0
-        if len(oob_idx) > 10 and len(np.unique(y_tr[oob_idx])) == 2:
-            with torch.no_grad():
-                oob_logits = net(torch.tensor(X_std[oob_idx], dtype=torch.float32, device=device)).cpu().numpy()
-            cal = LogisticRegression(C=1.0).fit(oob_logits.reshape(-1, 1), y_tr[oob_idx])
-            platt_a = float(cal.coef_[0, 0])
-            platt_b = float(cal.intercept_[0])
-        mlp_models.append((net.cpu(), platt_a, platt_b))
+def predict_5seed_balanced_rf(forests: list, X_tr_support: np.ndarray, X_q: np.ndarray):
+    """Predict balanced calibrated probability, IJ standard error, and IJ+Dist confidence score."""
+    seed_p = []
+    ij_se_list = []
+    for f in forests:
+        rf = f["rf"]
+        n_sub = f["n_sub"]
+        inbag = f["inbag"].astype(np.float32)
+        B = len(rf.estimators_)
 
-    K_tr = np.exp(-2.0 * rbf_gamma * np.clip(1.0 - X_unit_tr @ X_unit_tr.T, 0.0, 2.0))
-    rbf_models = []
-    for m in range(n_rbf):
-        b_pos = rng.choice(pos_idx, size=len(pos_idx), replace=True)
-        b_neg = rng.choice(neg_idx, size=len(neg_idx), replace=True)
-        b_idx = np.concatenate([b_pos, b_neg])
-        clf = LogisticRegression(C=1.5, max_iter=1000)
-        clf.fit(K_tr[b_idx], y_tr[b_idx])
-        rbf_models.append((clf.coef_[0].astype(np.float32), float(clf.intercept_[0])))
+        tree_preds = np.asarray([t.predict_proba(X_q)[:, 1] for t in rf.estimators_], dtype=np.float32)  # (B, N_q)
+        raw_p = np.clip(tree_preds.mean(axis=0), PLATT_EPS, 1.0 - PLATT_EPS)
+        raw_lg = np.log(raw_p / (1.0 - raw_p))
+        p_cal = 1.0 / (1.0 + np.exp(-np.clip(f["platt_a"] * raw_lg + f["platt_b"], -30.0, 30.0)))
+        seed_p.append(p_cal)
+
+        inbag_c = inbag - inbag.mean(axis=1, keepdims=True)
+        tp_c = tree_preds - tree_preds.mean(axis=0, keepdims=True)
+        cov_ij = (inbag_c @ tp_c) / float(B)
+        var_raw = np.sum(cov_ij ** 2, axis=0)
+        bias = (float(n_sub) / float(B * B)) * np.sum(tp_c ** 2, axis=0)
+        var_ij = np.maximum(var_raw - bias, 1e-5)
+
+        dp_draw = (p_cal * (1.0 - p_cal)) * abs(f["platt_a"]) / np.maximum(raw_p * (1.0 - raw_p), PLATT_EPS)
+        ij_se_list.append(np.sqrt(var_ij) * dp_draw)
+
+    arr_p = np.asarray(seed_p, dtype=np.float32)
+    arr_ij = np.asarray(ij_se_list, dtype=np.float32)
+    p_mean = arr_p.mean(axis=0)
+    p_std_ij = np.sqrt(np.mean(arr_ij ** 2, axis=0) + arr_p.var(axis=0))
+
+    cos_sorted = np.sort(X_q @ X_tr_support.T, axis=1)[:, ::-1]
+    top5_cos = cos_sorted[:, :5].mean(axis=1)
+    u_ij_dist = p_std_ij * (1.0 + 2.0 * (1.0 - top5_cos))
+    return p_mean, p_std_ij, u_ij_dist
+
+
+def serialize_forests(forests: list) -> dict:
+    """Pack all 5x200 CART trees and IJ bootstrap count matrices into compact typed base64 arrays."""
+    feat_chunks = []
+    left_abs_chunks = []
+    right_abs_chunks = []
+    val_chunks = []
+    tree_roots = []
+    max_depth = 0
+    cursor = 0
+
+    forest_meta = []
+    for f in forests:
+        rf = f["rf"]
+        tree_start = len(tree_roots)
+        for est in rf.estimators_:
+            tr = est.tree_
+            n_nodes = tr.node_count
+            max_depth = max(max_depth, int(tr.max_depth))
+            feat = tr.feature.copy().astype(np.int16)
+            is_leaf = tr.children_left == -1
+            feat[is_leaf] = -1
+
+            left_abs = np.where(is_leaf, cursor + np.arange(n_nodes), cursor + tr.children_left).astype(np.int32)
+            right_abs = np.where(is_leaf, cursor + np.arange(n_nodes), cursor + tr.children_right).astype(np.int32)
+
+            # tr.value has shape (n_nodes, 1, 2) with class-weighted counts -> class-1 leaf probability
+            vals = tr.value[:, 0, :]
+            denom = np.maximum(vals.sum(axis=1), 1e-12)
+            leaf_p1 = (vals[:, 1] / denom).astype(np.float32)
+            node_val = np.where(is_leaf, leaf_p1, tr.threshold.astype(np.float32)).astype(np.float32)
+
+            tree_roots.append(cursor)
+            feat_chunks.append(feat)
+            left_abs_chunks.append(left_abs)
+            right_abs_chunks.append(right_abs)
+            val_chunks.append(node_val)
+            cursor += n_nodes
+
+        forest_meta.append({
+            "seed": f["seed"],
+            "tree_start": int(tree_start),
+            "n_trees": int(len(rf.estimators_)),
+            "n_sub": int(f["n_sub"]),
+            "platt_a": round(float(f["platt_a"]), 6),
+            "platt_b": round(float(f["platt_b"]), 6),
+            "inbag_u8_b64": base64.b64encode(np.ascontiguousarray(f["inbag"], dtype=np.uint8).tobytes()).decode("ascii"),
+        })
+
+    feat_all = np.concatenate(feat_chunks).astype(np.int16)
+    left_all = np.concatenate(left_abs_chunks).astype(np.int32)
+    right_all = np.concatenate(right_abs_chunks).astype(np.int32)
+    val_all = np.concatenate(val_chunks).astype(np.float32)
+    roots_all = np.asarray(tree_roots, dtype=np.int32)
+
+    def _b64(arr: np.ndarray) -> str:
+        return base64.b64encode(np.ascontiguousarray(arr).tobytes()).decode("ascii")
 
     return {
-        "mu": mu[0],
-        "sd": sd[0],
-        "support_unit": X_unit_tr.astype(np.float32),
-        "rbf_gamma": rbf_gamma,
-        "mlp_models": mlp_models,
-        "rbf_models": rbf_models,
+        "n_total_trees": int(len(roots_all)),
+        "n_total_nodes": int(cursor),
+        "max_depth": int(max_depth),
+        "platt_eps": PLATT_EPS,
+        "tree_roots_i32_b64": _b64(roots_all),
+        "feat_i16_b64": _b64(feat_all),
+        "left_i32_b64": _b64(left_all),
+        "right_i32_b64": _b64(right_all),
+        "val_f32_b64": _b64(val_all),
+        "forests": forest_meta,
     }
-
-
-def predict_hybrid_ensemble(ens: dict, X_unit_query: np.ndarray) -> np.ndarray:
-    """Returns member probability matrix of shape (M, N_query)."""
-    X_std = (X_unit_query - ens["mu"][None, :]) / ens["sd"][None, :]
-    xt = torch.tensor(X_std, dtype=torch.float32)
-    member_probs = []
-    with torch.no_grad():
-        for net, a, b in ens["mlp_models"]:
-            logits = net(xt).numpy()
-            z = np.clip(a * logits + b, -30.0, 30.0)
-            member_probs.append(1.0 / (1.0 + np.exp(-z)))
-
-    K_q = np.exp(-2.0 * ens["rbf_gamma"] * np.clip(1.0 - X_unit_query @ ens["support_unit"].T, 0.0, 2.0))
-    for w, b in ens["rbf_models"]:
-        z = np.clip(K_q @ w + b, -30.0, 30.0)
-        member_probs.append(1.0 / (1.0 + np.exp(-z)))
-
-    return np.asarray(member_probs, dtype=np.float32)
 
 
 def main() -> None:
@@ -168,182 +225,179 @@ def main() -> None:
         default="/scratch/work/masooda1/VitroBERT_hf_model",
     )
     parser.add_argument(
+        "--cached-npz",
+        default="/scratch/work/masooda1/VitroBERT_private_notes/clinical_dili_check/dilirank2_507_embeddings.npz",
+    )
+    parser.add_argument(
         "--output-json",
         default="/scratch/work/masooda1/VitroBERT_hf_model/clinical_dili_ensemble.json",
     )
     args = parser.parse_args()
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    vb = VitroBERT.from_pretrained(args.model_path, device=device)
-
+    tok = VitroBERTTokenizer(max_length=128)
     df = pd.read_csv(args.dilirank_csv)
     df = df[df["vDILI-Concern_standardized"].isin(["vmost-dili-concern", "vno-dili-concern"])].copy().reset_index(drop=True)
 
-    X_raw, valid = vb.embed(
-        df["SMILES_Normalized"].tolist(),
-        batch_size=128,
-        largest_fragment_only=True,
-        truncate=True,
-        return_valid_mask=True,
-    )
-    df = df[valid].reset_index(drop=True)
-    X_raw = X_raw[valid]
-    X_unit = (X_raw / (np.linalg.norm(X_raw, axis=1, keepdims=True) + 1e-12)).astype(np.float32)
+    cached_path = Path(args.cached_npz)
+    if cached_path.is_file():
+        valid_mask = np.array([
+            tok.tokenize_single(s, largest_fragment_only=True)[3]
+            for s in df["SMILES_Normalized"].tolist()
+        ], dtype=bool)
+        df = df[valid_mask].reset_index(drop=True)
+        npz = np.load(cached_path, allow_pickle=True)
+        X_unit = npz["X_unit"].astype(np.float32)
+        assert len(df) == len(X_unit), f"Mismatch {len(df)} vs {len(X_unit)}"
+    else:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        vb = VitroBERT.from_pretrained(args.model_path, device=device)
+        X_raw, valid_mask = vb.embed(
+            df["SMILES_Normalized"].tolist(),
+            batch_size=128,
+            largest_fragment_only=True,
+            return_valid_mask=True,
+        )
+        df = df[valid_mask].reset_index(drop=True)
+        X_raw = X_raw[valid_mask]
+        X_unit = (X_raw / (np.linalg.norm(X_raw, axis=1, keepdims=True) + 1e-12)).astype(np.float32)
+
     y = (df["vDILI-Concern_standardized"] == "vmost-dili-concern").astype(int).values
-    scaffolds = np.array([get_scaffold(s) for s in df["SMILES_Normalized"]])
+    scaffolds = np.array([get_scaffold(s.split(".")[0]) for s in df["SMILES_Normalized"]])
 
-    # 1. 5-fold Bemis-Murcko Scaffold Cross-Validation for honest OOF calibration & Mondrian Conformal quantiles
+    # 1. 5-Fold Bemis-Murcko Scaffold Cross-Validation
     sgkf = StratifiedGroupKFold(n_splits=5)
-    oof_members = np.zeros((20, len(y)), dtype=np.float32)
-    for fold_idx, (tr_i, va_i) in enumerate(sgkf.split(X_unit, y, scaffolds)):
-        ens_fold = fit_hybrid_ensemble(X_unit[tr_i], y[tr_i], device=device, seed=42 + fold_idx * 10)
-        oof_members[:, va_i] = predict_hybrid_ensemble(ens_fold, X_unit[va_i])
+    oof_p = np.zeros(len(y), dtype=np.float32)
+    oof_se = np.zeros(len(y), dtype=np.float32)
+    oof_u_dist = np.zeros(len(y), dtype=np.float32)
 
-    oof_raw_mean = oof_members.mean(axis=0)
-    oof_std = oof_members.std(axis=0)
+    for tr_i, va_i in sgkf.split(X_unit, y, scaffolds):
+        fold_forests = fit_5seed_balanced_rf(X_unit[tr_i], y[tr_i])
+        pm, pse, pud = predict_5seed_balanced_rf(fold_forests, X_unit[tr_i], X_unit[va_i])
+        oof_p[va_i] = pm
+        oof_se[va_i] = pse
+        oof_u_dist[va_i] = pud
 
-    # Fit global post-hoc logit Platt calibrator on OOF ensemble mean so probabilities reflect true empirical risk
-    eps = 1e-5
-    oof_logits = np.log(np.clip(oof_raw_mean, eps, 1.0 - eps) / np.clip(1.0 - oof_raw_mean, eps, 1.0 - eps))
-    global_cal = LogisticRegression(C=1.0).fit(oof_logits.reshape(-1, 1), y)
-    cal_a = float(global_cal.coef_[0, 0])
-    cal_b = float(global_cal.intercept_[0])
+    w_bal = np.where(y == 1, 0.5 / (y == 1).mean(), 0.5 / (y == 0).mean())
+    auc_all = float(roc_auc_score(y, oof_p))
+    aupr_all = float(average_precision_score(y, oof_p))
+    brier_bal = float(brier_score_loss(y, oof_p, sample_weight=w_bal))
+    ece_bal = balanced_ece_score(y, oof_p)
 
-    def apply_global_cal(prob_arr: np.ndarray) -> np.ndarray:
-        lg = np.log(np.clip(prob_arr, eps, 1.0 - eps) / np.clip(1.0 - prob_arr, eps, 1.0 - eps))
-        return 1.0 / (1.0 + np.exp(-np.clip(cal_a * lg + cal_b, -30.0, 30.0)))
+    pred_05 = (oof_p >= 0.50).astype(int)
+    sens_05 = float((pred_05[y == 1] == 1).mean())
+    spec_05 = float((pred_05[y == 0] == 0).mean())
+    bacc_05 = float(balanced_accuracy_score(y, pred_05))
 
-    oof_cal_members = apply_global_cal(oof_members)
-    oof_cal_mean = oof_cal_members.mean(axis=0)
-    oof_cal_std = oof_cal_members.std(axis=0)
+    keep75 = oof_u_dist <= np.percentile(oof_u_dist, 75)
+    keep50 = oof_u_dist <= np.percentile(oof_u_dist, 50)
+    auc_75 = float(roc_auc_score(y[keep75], oof_p[keep75]))
+    auc_50 = float(roc_auc_score(y[keep50], oof_p[keep50]))
 
-    auc_all = float(roc_auc_score(y, oof_cal_mean))
-    aupr_all = float(average_precision_score(y, oof_cal_mean))
-    brier_all = float(brier_score_loss(y, oof_cal_mean))
-    ece_all = ece_score(y, oof_cal_mean)
+    nonconf_pos = np.sort(1.0 - oof_p[y == 1])
+    nonconf_neg = np.sort(oof_p[y == 0])
 
-    keep75 = oof_cal_std <= np.percentile(oof_cal_std, 75)
-    auc_75 = float(roc_auc_score(y[keep75], oof_cal_mean[keep75]))
-    keep50 = oof_cal_std <= np.percentile(oof_cal_std, 50)
-    auc_50 = float(roc_auc_score(y[keep50], oof_cal_mean[keep50]))
+    print("=== 5-SEED BALANCED RANDOM FOREST (5-FOLD SCAFFOLD CV, NATURAL CUTOFF = 0.50) ===")
+    print(f"  Compounds (<=128 tokens): N={len(y)} (vMost={int(y.sum())}, vNo={int((1-y).sum())}, Scaffolds={len(set(scaffolds))})")
+    print(f"  ROC-AUC: {auc_all:.3f} | Confident 75% (IJ+Dist): {auc_75:.3f} | Confident 50% (IJ+Dist): {auc_50:.3f}")
+    print(f"  Natural 0.50 Cutoff -> BalAcc: {bacc_05:.3f} | Sens: {sens_05:.3f} | Spec: {spec_05:.3f}")
+    print(f"  Balanced Brier: {brier_bal:.3f} | Balanced ECE: {ece_bal:.3f}")
 
-    # Thresholds & Mondrian Conformal nonconformity scores (alpha = 0.10 -> 90% class-conditional coverage)
-    neg_scores = oof_cal_mean[y == 0]
-    pos_scores = oof_cal_mean[y == 1]
-    thresh_90spec = float(np.percentile(neg_scores, 90))
-    recall_at_90spec = float((pos_scores >= thresh_90spec).mean())
+    # 2. Fit final 100%-data 5-Seed Balanced Random Forest
+    final_forests = fit_5seed_balanced_rf(X_unit, y)
+    packed_rf = serialize_forests(final_forests)
 
-    # Mondrian nonconformity: for class 1, s_1 = 1 - p; for class 0, s_0 = p
-    nonconf_pos = np.sort(1.0 - pos_scores)
-    nonconf_neg = np.sort(neg_scores)
-
-    print("=== 5-FOLD BEMIS-MURCKO SCAFFOLD CV BENCHMARK (FDA DILIrank 2.0, vMost vs vNo) ===")
-    print(f"  Compounds: N={len(y)} (vMost-DILI={int(y.sum())}, vNo-DILI={int((1-y).sum())}, Scaffolds={len(set(scaffolds))})")
-    print(f"  ROC-AUC (100% data): {auc_all:.3f} | Confident 75%: {auc_75:.3f} | Confident 50%: {auc_50:.3f}")
-    print(f"  AUPR: {aupr_all:.3f} | Brier: {brier_all:.3f} | ECE (calibrated): {ece_all:.3f}")
-    print(f"  90%-Specificity (10% FPR) Threshold: {thresh_90spec:.3f} (Scaffold-CV Recall = {recall_at_90spec:.3f})")
-
-    # 2. Fit final 100%-data ensemble on all N=562 FDA DILIrank 2.0 compounds
-    final_ens = fit_hybrid_ensemble(X_unit, y, device=device, seed=2025)
-
-    # 3. Compute 2D PCA & 1024-bit Morgan (ECFP4) bit-packed matrix for exact browser Applicability Domain + Atlas
-    pca = PCA(n_components=2, random_state=42)
-    coords = pca.fit_transform(X_unit)
-
+    # 3. Precompute fingerprints, physchem bounds, and cross-scaffold 2D Applicability Domain coordinates
     mfpgen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=1024)
     fp_bits = np.zeros((len(y), 1024), dtype=np.uint8)
-    items = []
+    rd_fps = []
+    mws, tpsas, n_toks, keks = [], [], [], []
     for i, row in df.iterrows():
         smi = str(row["SMILES_Normalized"])
+        _, mask, _, _ = tok.tokenize_single(smi, largest_fragment_only=True)
         kek = standardize_smiles(smi, largest_fragment_only=True) or smi
         mol = Chem.MolFromSmiles(kek)
-        if mol is not None:
-            fp_bits[i] = mfpgen.GetFingerprintAsNumPy(mol).astype(np.uint8)
+        fp_bits[i] = mfpgen.GetFingerprintAsNumPy(mol).astype(np.uint8)
+        rd_fps.append(mfpgen.GetFingerprint(mol))
+        mws.append(float(Descriptors.MolWt(mol)))
+        tpsas.append(float(Descriptors.TPSA(mol)))
+        n_toks.append(int(sum(mask)))
+        keks.append(kek)
+
+    mws_arr = np.asarray(mws)
+    tpsas_arr = np.asarray(tpsas)
+    cos_mat = X_unit @ X_unit.T
+
+    oof_max_tan, oof_top5_cos = [], []
+    for i in range(len(y)):
+        diff = scaffolds != scaffolds[i]
+        diff_idx = np.where(diff)[0]
+        mt = float(max(DataStructs.BulkTanimotoSimilarity(rd_fps[i], [rd_fps[j] for j in diff_idx])))
+        mc = float(np.sort(cos_mat[i, diff])[::-1][:5].mean())
+        oof_max_tan.append(mt)
+        oof_top5_cos.append(mc)
+
+    oof_tan_arr = np.asarray(oof_max_tan)
+    oof_cos_arr = np.asarray(oof_top5_cos)
+
+    ad_bounds = {
+        "max_tokens": 128,
+        "mw_95pct": round(float(np.percentile(mws_arr, 95)), 1),
+        "mw_99pct": round(float(np.percentile(mws_arr, 99)), 1),
+        "tpsa_95pct": round(float(np.percentile(tpsas_arr, 95)), 1),
+        "top5_cos_5pct": round(float(np.percentile(oof_cos_arr, 5)), 3),
+        "top5_cos_1pct": round(float(np.percentile(oof_cos_arr, 1)), 3),
+        "max_tan_5pct": round(float(np.percentile(oof_tan_arr, 5)), 3),
+    }
+
+    items = []
+    for i, row in df.iterrows():
         items.append({
             "name": str(row.get("CompoundName") or row.get("Name") or ""),
-            "smiles": kek,
+            "smiles": keks[i],
             "dili": int(y[i]),
             "concern": "vMost-DILI-Concern" if int(y[i]) == 1 else "vNo-DILI-Concern",
             "section": str(row.get("LabelSection") or ""),
-            "severity": int(row["SeverityClass"]) if pd.notna(row.get("SeverityClass")) else 0,
-            "x": round(float(coords[i, 0]), 4),
-            "y": round(float(coords[i, 1]), 4),
+            "mw": round(mws[i], 1),
+            "tan": round(oof_max_tan[i], 3),
+            "cos": round(oof_top5_cos[i], 3),
         })
-    fp_packed = np.packbits(fp_bits, axis=1)  # (N, 128) uint8 -> 71 KB!
 
-    # Compute in-domain Tanimoto distribution (leave-one-out max Tanimoto in training set)
-    dot_fp = fp_bits.astype(np.float32) @ fp_bits.astype(np.float32).T
-    bits_sum = fp_bits.sum(axis=1, keepdims=True).astype(np.float32)
-    tan_mat = dot_fp / np.maximum(bits_sum + bits_sum.T - dot_fp, 1.0)
-    np.fill_diagonal(tan_mat, 0.0)
-    loo_max_tan = tan_mat.max(axis=1)
-    ad_in_domain_tan = float(np.percentile(loo_max_tan, 25))   # ~0.30
-    ad_borderline_tan = float(np.percentile(loo_max_tan, 5))   # ~0.20
+    fp_packed = np.packbits(fp_bits, axis=1)
 
-    # Serialize MLP weights compactly in float16 base64 so entire JSON stays ~1.7 MB!
     def b64_f16(arr: np.ndarray) -> str:
         return base64.b64encode(np.ascontiguousarray(arr, dtype=np.float16).tobytes()).decode("ascii")
 
-    serialized_mlps = []
-    for net, pa, pb in final_ens["mlp_models"]:
-        sd_net = net.state_dict()
-        serialized_mlps.append({
-            "fc1_w": b64_f16(sd_net["fc1.weight"].numpy()),  # (64, 768)
-            "fc1_b": b64_f16(sd_net["fc1.bias"].numpy()),    # (64,)
-            "ln1_w": b64_f16(sd_net["ln1.weight"].numpy()),  # (64,)
-            "ln1_b": b64_f16(sd_net["ln1.bias"].numpy()),    # (64,)
-            "fc2_w": b64_f16(sd_net["fc2.weight"].numpy()),  # (1, 64)
-            "fc2_b": float(sd_net["fc2.bias"].item()),
-            "skip_w": b64_f16(sd_net["skip.weight"].numpy()),# (1, 768)
-            "skip_b": float(sd_net["skip.bias"].item()),
-            "platt_a": round(pa, 6),
-            "platt_b": round(pb, 6),
-        })
-
-    serialized_rbfs = [
-        {"w": b64_f16(w), "b": round(b, 6)}
-        for w, b in final_ens["rbf_models"]
-    ]
-
     artifact = {
-        "version": "1.0",
-        "task": "Clinical DILI (FDA DILIrank 2.0: vMost-DILI-Concern vs vNo-DILI-Concern)",
+        "version": "2.0",
+        "model_family": "5-Seed Balanced Random Forest (5 x 200 trees, balanced Platt calibration, natural cutoff = 0.50)",
+        "uncertainty_method": "Infinitesimal Jackknife (Wager-Hastie-Efron 2014) + VitroBERT Embedding Distance",
+        "task": "Clinical DILI (FDA DILIrank 2.0: vMost-DILI-Concern vs vNo-DILI-Concern, <= 128 tokens)",
+        "decision_threshold": 0.50,
         "dim": 768,
-        "hidden": 64,
         "count": len(items),
         "metrics_scaffold_cv": {
             "n_compounds": int(len(y)),
             "n_pos": int(y.sum()),
             "n_neg": int((1 - y).sum()),
             "n_scaffolds": int(len(set(scaffolds))),
+            "decision_threshold": 0.50,
             "roc_auc": round(auc_all, 4),
             "roc_auc_confident_75pct": round(auc_75, 4),
             "roc_auc_confident_50pct": round(auc_50, 4),
+            "balanced_accuracy_at_0_50": round(bacc_05, 4),
+            "sensitivity_at_0_50": round(sens_05, 4),
+            "specificity_at_0_50": round(spec_05, 4),
             "aupr": round(aupr_all, 4),
-            "brier": round(brier_all, 4),
-            "ece": round(ece_all, 4),
-            "threshold_90pct_specificity": round(thresh_90spec, 4),
-            "recall_at_90pct_specificity": round(recall_at_90spec, 4),
+            "balanced_brier": round(brier_bal, 4),
+            "balanced_ece": round(ece_bal, 4),
         },
+        "applicability_domain": ad_bounds,
         "calibration": {
-            "global_logit_a": round(cal_a, 6),
-            "global_logit_b": round(cal_b, 6),
-            "threshold_90pct_specificity": round(thresh_90spec, 4),
-            "ad_in_domain_tanimoto": round(ad_in_domain_tan, 3),
-            "ad_borderline_tanimoto": round(ad_borderline_tan, 3),
+            "decision_threshold": 0.50,
             "mondrian_nonconf_pos": [round(float(v), 5) for v in nonconf_pos],
             "mondrian_nonconf_neg": [round(float(v), 5) for v in nonconf_neg],
         },
-        "scaler": {
-            "mu": b64_f16(final_ens["mu"]),
-            "sd": b64_f16(final_ens["sd"]),
-        },
-        "rbf_gamma": final_ens["rbf_gamma"],
-        "mlp_models": serialized_mlps,
-        "rbf_models": serialized_rbfs,
-        "pca_var": [round(float(x), 4) for x in pca.explained_variance_ratio_],
-        "pca_mean": [round(float(x), 6) for x in pca.mean_],
-        "pca_components": [[round(float(x), 6) for x in row] for row in pca.components_],
+        "rf_ensemble": packed_rf,
         "items": items,
         "support_embeddings_f16_b64": b64_f16(X_unit),
         "support_ecfp1024_packed_b64": base64.b64encode(fp_packed.tobytes()).decode("ascii"),

@@ -163,11 +163,21 @@ class VitroBERTTokenizer:
         largest_fragment_only: bool = False,
         truncate: bool = False,
     ) -> None:
+        if max_length > 128:
+            raise ValueError(
+                f"max_length={max_length} exceeds VitroBERT's 128-token pretraining upper bound "
+                "(126 Kekulized SMILES tokens + [CLS] + [SEP])."
+            )
+        if truncate:
+            raise ValueError(
+                "SMILES truncation is disabled because slicing a SMILES string produces chemically "
+                "invalid fragments; molecules >128 total tokens (>126 SMILES tokens) are rejected."
+            )
         self.max_length = max_length
         self.standardize = standardize
         self.canonicalize = canonicalize
         self.largest_fragment_only = largest_fragment_only
-        self.truncate = truncate
+        self.truncate = False
 
         self.vocab = dict(TOKEN_TO_ID)
         self.ids_to_tokens = dict(ID_TO_TOKEN)
@@ -217,7 +227,11 @@ class VitroBERTTokenizer:
         do_std = self.standardize if standardize is None else standardize
         do_canon = self.canonicalize if canonicalize is None else canonicalize
         do_lfo = self.largest_fragment_only if largest_fragment_only is None else largest_fragment_only
-        do_trunc = self.truncate if truncate is None else truncate
+        if truncate:
+            raise ValueError(
+                "SMILES truncation is disabled because slicing a SMILES string produces chemically "
+                "invalid fragments; molecules >128 total tokens (>126 SMILES tokens) are rejected."
+            )
 
         if not isinstance(smiles, str) or not smiles.strip():
             return self._invalid_sample()
@@ -236,12 +250,9 @@ class VitroBERTTokenizer:
         encoded = self.encode_multichar(proc)
         chars = list(encoded)
 
-        max_body = self.max_length - 2  # account for [CLS] and [SEP]
+        max_body = self.max_length - 2  # [CLS] + up to 126 SMILES tokens + [SEP] <= 128
         if len(chars) > max_body:
-            if do_trunc:
-                chars = chars[:max_body]
-            else:
-                return self._invalid_sample()
+            return self._invalid_sample()
 
         tokens = [self.cls_token] + chars + [self.sep_token]
         try:

@@ -64,7 +64,7 @@ class VitroBERT(nn.Module):
                 (1,243-task) and physicochemical (200-task) prediction heads when present.
             standardize: Automatically RDKit-canonicalize & Kekulize SMILES strings.
             largest_fragment_only: Strip salts by retaining the largest fragment.
-            truncate: Truncate SMILES longer than 126 tokens instead of marking invalid.
+            truncate: Must remain False (truncating SMILES is disallowed).
             **hf_kwargs: Additional arguments passed to ``BertModel.from_pretrained``.
         """
         encoder = BertModel.from_pretrained(pretrained_model_name_or_path, **hf_kwargs)
@@ -201,9 +201,9 @@ class VitroBERT(nn.Module):
     ) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
         """Extract 768-D VitroBERT molecular embeddings for one or more SMILES strings.
 
-        Invalid or unsupported SMILES (e.g., metals or sequences >128 tokens when
-        `truncate=False`) receive an all-zero vector and `False` in the validity mask,
-        matching the original paper behavior.
+        Invalid or unsupported SMILES (e.g., metals or sequences >128 total tokens /
+        >126 Kekulized SMILES tokens) are strictly rejected and receive an all-zero
+        vector and `False` in the validity mask, matching the original paper behavior.
         """
         single = isinstance(smiles, str)
         smiles_list = [smiles] if single else list(smiles)

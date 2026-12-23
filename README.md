@@ -39,14 +39,16 @@ vitrobert-embed --input molecules.csv --smiles-col SMILES --output embeddings.cs
 ```
 
 <details>
-<summary>Clinical DILI Ensemble Classifier + Uncertainty (<code>VitroBERTDILIPredictor</code>)</summary>
+<summary>Clinical DILI Classifier + Uncertainty &amp; Applicability Domain (<code>VitroBERTDILIPredictor</code>)</summary>
+
+5-Seed Balanced Random Forest trained on FDA DILIrank 2.0 (`vMost-DILI` vs `vNo-DILI`, `N = 507`, `≤ 128` tokens, natural `0.50` cutoff) with Infinitesimal Jackknife uncertainty:
 
 ```python
 from vitrobert import VitroBERTDILIPredictor
 
 dili = VitroBERTDILIPredictor.from_pretrained("arslanmasood/VitroBERT-Public")
 res = dili.predict("CC1=C(C)C2=C(CCC(C)(COC3=CC=C(CC4SC(=O)NC4=O)C=C3)O2)C(C)=C1O")  # Troglitazone
-print(res["p_dili"], res["p_std"], res["ci95"], res["conformal_set"], res["applicability_domain"])
+print(res["p_dili"], res["p_std"], res["ci95"], res["dili_risk"], res["applicability_domain"])
 ```
 
 </details>

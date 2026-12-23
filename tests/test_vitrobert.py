@@ -39,6 +39,21 @@ def test_standardize_smiles_kekulizes():
     assert kek == "CC(=O)NC1=CC=C(O)C=C1"
 
 
+def test_strict_128_token_upper_bound_no_truncation():
+    tok = VitroBERTTokenizer(max_length=128)
+    # 126 carbons -> [CLS] + 126 + [SEP] = 128 total tokens -> valid!
+    smi_128_toks = "C" * 126
+    # 127 carbons -> [CLS] + 127 + [SEP] = 129 total tokens -> strictly rejected!
+    smi_129_toks = "C" * 127
+    batch = tok([smi_128_toks, smi_129_toks])
+    assert batch["valid"].tolist() == [True, False]
+    assert int(batch["attention_mask"][0].sum()) == 128
+    assert int(batch["attention_mask"][1].sum()) == 0
+
+    with pytest.raises(ValueError, match="truncation is disabled"):
+        VitroBERTTokenizer(max_length=128, truncate=True)
+
+
 @pytest.mark.skipif(not Path(LOCAL_HF_DIR).exists(), reason="Local HF model dir not present")
 def test_model_embedding_and_integrations():
     smiles = [
@@ -78,11 +93,15 @@ def test_clinical_dili_predictor_and_uncertainty():
     res = predictor.predict([
         "CC1=C(C)C2=C(CCC(C)(COC3=CC=C(CC4SC(=O)NC4=O)C=C3)O2)C(C)=C1O",  # Troglitazone
         "CN(C)CCOC(c1ccccc1)c1ccccc1",                                      # Diphenhydramine
+        "C" * 130,                                                          # >128 tokens -> strictly rejected
         "not_a_smiles",
     ])
-    assert len(res) == 3
-    assert res[0]["valid"] is True and res[1]["valid"] is True and res[2]["valid"] is False
+    assert len(res) == 4
+    assert res[0]["valid"] is True and res[1]["valid"] is True
+    assert res[2]["valid"] is False and res[2]["applicability_domain"] == "Rejected (>128 Tokens)"
+    assert res[3]["valid"] is False
     assert 0.0 <= res[0]["p_dili"] <= 1.0
-    assert res[0]["p_std"] >= 0.0
-    assert res[0]["p_dili"] > res[1]["p_dili"]
+    assert res[0]["p_std"] > 0.0
+    assert res[0]["p_dili"] >= 0.50 and res[0]["p_dili"] > res[1]["p_dili"]
+    assert res[0]["applicability_domain"] in {"In-Domain", "Borderline", "Out-of-Domain"}
     assert res[0]["conformal_set"] in {"Elevated DILI Risk", "Low DILI Risk", "Uncertain (Abstain)"}
